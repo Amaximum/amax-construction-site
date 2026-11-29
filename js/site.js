@@ -66,12 +66,22 @@ var siteNav = document.getElementById('siteNav');
 if (!menuBtn || !siteNav) return;
 if (menuBtn.dataset && menuBtn.dataset.mobileMenuBound === '1') return;
 if (menuBtn.dataset) menuBtn.dataset.mobileMenuBound = '1';
-menuBtn.addEventListener('click', function () {
-var isOpen = siteNav.classList.toggle('open');
+function syncMenuButton() {
+var isOpen = siteNav.classList.contains('open');
+var label = isOpen ? 'Close menu' : 'Open menu';
 menuBtn.setAttribute('aria-expanded', String(isOpen));
+menuBtn.setAttribute('aria-label', label);
+menuBtn.setAttribute('title', label);
+}
+menuBtn.setAttribute('aria-controls', siteNav.id);
+syncMenuButton();
+menuBtn.addEventListener('click', function () {
+siteNav.classList.toggle('open');
+syncMenuButton();
 });
 function closeMenu() {
 siteNav.classList.remove('open');
+syncMenuButton();
 }
 function isInNavOrButton(target) {
 try {
@@ -272,6 +282,26 @@ savePosition(next);
 );
 window.setTimeout(syncHandle, 800);
 window.setTimeout(syncHandle, 2000);
+}
+function hideRatingWidgetWhileReviewsAreVisible() {
+var reviews = document.querySelector('#reviews-embed[data-hide-rating-widget-when-visible]');
+var widget = document.getElementById('rating-widget');
+if (!reviews || !widget || !('IntersectionObserver' in window)) return;
+var initialDisplay = widget.style.display;
+var observer = new IntersectionObserver(function (entries) {
+var isVisible = !!(entries.length && entries[0].isIntersecting);
+widget.style.display = isVisible ? 'none' : initialDisplay;
+var handle = document.getElementById('rating-widget-handle');
+if (!handle) return;
+handle.style.display = isVisible ? 'none' : '';
+if (!isVisible) {
+var rect = widget.getBoundingClientRect();
+handle.style.left = rect.left + 'px';
+handle.style.top = rect.top + 'px';
+handle.style.width = rect.width + 'px';
+}
+});
+observer.observe(reviews);
 }
 function initRevealOnScroll() {
 var nodes = document.querySelectorAll('.reveal');
@@ -872,6 +902,7 @@ ensureMobileHeaderActions();
 initMobileFooterAccordions();
 bindMobileMenu();
 bindDraggableRatingWidget();
+hideRatingWidgetWhileReviewsAreVisible();
 preloadCardGalleryImages();
 initCardGalleries();
 bindCarousels();
