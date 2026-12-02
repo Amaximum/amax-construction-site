@@ -156,7 +156,7 @@ def iter_html_files(root: Path) -> Iterable[Path]:
     redirect_sources = load_redirect_sources(root)
     for p in sorted(root.rglob("*.html")):
         relative = p.relative_to(root)
-        if any(part.startswith(".") for part in relative.parts):
+        if any(part.startswith(".") or part.lower() == "node_modules" for part in relative.parts):
             continue
         if skip_name_re.match(p.name):
             continue
