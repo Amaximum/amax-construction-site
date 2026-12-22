@@ -142,14 +142,15 @@
 }
 
 .amx-w-cap {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--muted, #566070);
   font-size: 0.75em;
   font-weight: 650;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .amx-w[data-tone="alert"] .amx-w-btn {
@@ -492,16 +493,17 @@
 @media (max-width: 760px) {
   .amx-w-slot { --amx-d: 40px; --amx-orbit: 2.6px; margin-left: 0; }
   .amx-w-btn { gap: 7px; min-height: 44px; padding: 2px 10px 2px 2px; }
-  .amx-w-text { width: 5.2em; font-size: 14px; }
+  .amx-w-text { width: 5.2em; font-size: 14px; margin-left: 3px; }
   .amx-w-cap { font-size: 0.76em; }
   .amx-w-emblem { right: -5px; bottom: -5px; width: 17px; height: 17px; }
 }
 
 @media (max-width: 400px) {
   .amx-w-slot { --amx-d: 38px; margin-left: 0; }
-  .amx-w-btn { gap: 4px; padding: 2px 6px 2px 2px; }
-  .amx-w-text { width: 3.5em; font-size: 14px; }
-  .amx-w-cap { display: none; }
+  .amx-w-btn { gap: 2px; padding: 2px 4px 2px 2px; }
+  .amx-w-text { width: 3.6em; font-size: 14px; gap: 2px; }
+  .amx-w-cap { font-size: 0.72em; }
+  .amx-w-cap[data-long="true"] { font-size: 0.64em; }
 }
 
 /* ---------- Motion preferences and the visitor-controlled pause ---------- */
@@ -530,6 +532,7 @@
   .amx-garland-glow {
     opacity: 0.6;
   }
+}
 
 html[data-amx-motion="off"] .amx-w-slot *,
 html[data-amx-motion="off"] .amx-garland,

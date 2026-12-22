@@ -461,9 +461,7 @@
   }
 
   function formatDayHour(date, now) {
-    var a = zonedParts(date), b = zonedParts(now);
-    var same = a.year === b.year && a.month === b.month && a.day === b.day;
-    return (same ? '' : a.weekday + ' ') + formatHour(date);
+    return zonedParts(date).weekday + ' ' + formatHour(date);
   }
 
   /* ---------- Inline SVG artwork (vector, crisp at any density) ---------- */
@@ -1158,6 +1156,7 @@
     }
     ui.main.textContent = frame.main;
     ui.cap.textContent = frame.cap;
+    ui.cap.setAttribute('data-long', frame.cap.length > 14 ? 'true' : 'false');
     ui.box.setAttribute('data-tone', frame.tone || 'normal');
     ui.button.setAttribute('aria-label', frame.label + (STATE.frames.length > 1 ? '. Press to show the next detail.' : ''));
     ui.button.title = frame.label;

@@ -194,6 +194,13 @@ const frames = api.buildFrames(new Date('2026-12-22T04:00:00Z'), api.resolveLoca
 const keys = frames.map((frame) => frame.key);
 for (const key of ['place', 'conditions', 'clock', 'feels', 'h6', 'h12', 'h18', 'h24', 'sun', 'alert']) check(keys.includes(key), `Frame "${key}" is missing`);
 check(frames.every((frame) => frame.main && frame.cap && frame.label), 'Every frame has text and an accessible label');
+check(frames.filter((frame) => /^h\d+$/.test(frame.key)).every((frame) => /^[A-Z][a-z]{2} \d\d:00$/.test(frame.cap)), 'Forecast captions show weekday and hour, e.g. "Tue 15:00"');
+check(frames.find((frame) => frame.key === 'place').cap === 'Markham', 'First frame names the location');
+
+/* A lost closing brace once nested the pause rules inside the reduced-motion media query. */
+const cssText = fs.readFileSync(path.join(root, 'css', 'amx-weather-card.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+equal(cssText.split('{').length, cssText.split('}').length, 'Weather CSS braces are balanced');
+check(!/@media[^{]*\{(?:[^{}]|\{[^{}]*\})*html\[data-amx-motion="off"\]/.test(cssText), 'Pause rules are not nested inside a media query');
 const none = api.buildFrames(new Date('2026-12-22T04:00:00Z'), api.resolveLocation('/'), null, theme(noon(2026, 12, 22)));
 check(none[0].key === 'unavailable' && none[0].cap === 'No weather' && none.some((frame) => frame.key === 'clock'), 'Without data no weather values are invented');
 const loadingFrames = api.buildFrames(new Date('2026-12-22T04:00:00Z'), api.resolveLocation('/'), null, theme(noon(2026, 12, 22)), true);
