@@ -32,6 +32,22 @@ wrap.appendChild(
 );
 topbarRight.insertBefore(wrap, menuBtn);
 }
+function initWeatherCardAssets() {
+if (!document.querySelector('.topbar .logo')) return;
+if (document.querySelector('script[src*="/js/amx-weather-card.js"]')) return;
+var version = '?v=20261222fun';
+function loadScript() {
+var script = document.createElement('script');
+script.src = '/js/amx-weather-card.js' + version;
+script.defer = true;
+document.head.appendChild(script);
+}
+var stylesheet = document.createElement('link');
+stylesheet.rel = 'stylesheet';
+stylesheet.href = '/css/amx-weather-card.css' + version;
+stylesheet.onload = loadScript;
+document.head.appendChild(stylesheet);
+}
 function initMobileFooterAccordions() {
 var footerColumns = document.querySelectorAll('.site-footer .footer-col:not(.footer-brand)');
 if (!footerColumns.length) return;
@@ -899,6 +915,7 @@ initCarousel(carousels[i]);
 }
 function initSite() {
 ensureMobileHeaderActions();
+initWeatherCardAssets();
 initMobileFooterAccordions();
 bindMobileMenu();
 bindDraggableRatingWidget();

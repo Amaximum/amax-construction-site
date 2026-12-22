@@ -6,6 +6,7 @@
     "dev": "python -m http.server 8000",
     "audit": "python audit.py",
     "verify": "python verify_site_invariants.py",
+    "verify:weather": "node tools/verify-weather-component.mjs",
     "wrap:dry": "node tools/wrap-site.mjs --dry-run",
     "wrap:write": "node tools/wrap-site.mjs --write"
   },
