@@ -533,8 +533,9 @@
   .amx-w-cap[data-long="true"] { font-size: 0.6em; letter-spacing: -0.01em; }
 }
 
-/* With the widget the full desktop navigation no longer fits below 1140 px, so the existing tablet menu is reused up to there. */
-@media (min-width: 901px) and (max-width: 1139px) {
+/* With the widget the full desktop navigation no longer fits below 1140 px, so the tablet menu is applied from 761 px.
+   The rules are repeated here on purpose: visitors may still receive an older cached styles.css without them. */
+@media (min-width: 761px) and (max-width: 1139px) {
   .topbar-wrap .topbar.amx-has-weather { position: relative; gap: 8px; padding: 10px 12px; }
   .topbar-wrap .topbar.amx-has-weather .topbar-right { gap: 8px; min-width: 0; }
   .topbar-wrap .topbar.amx-has-weather .nav {

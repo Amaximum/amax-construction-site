@@ -35,7 +35,7 @@ topbarRight.insertBefore(wrap, menuBtn);
 function initWeatherCardAssets() {
 if (!document.querySelector('.topbar .logo')) return;
 if (document.querySelector('script[src*="/js/amx-weather-card.js"]')) return;
-var version = '?v=20261222hdr';
+var version = '?v=20261222hd2';
 function loadScript() {
 var script = document.createElement('script');
 script.src = '/js/amx-weather-card.js' + version;
