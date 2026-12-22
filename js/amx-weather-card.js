@@ -435,6 +435,15 @@
 
   /* ---------- Formatting ---------- */
 
+  /* Short wording for the small caption, so long ECCC phrases ("A mix of sun and cloud") fit in two lines. */
+  function compactCondition(text) {
+    return String(text || '')
+      .replace(/^A mix of /i, '')
+      .replace(/^(Chance of|Periods of) /i, function (match, lead) { return /^chance/i.test(lead) ? 'Chance ' : ''; })
+      .replace(/ and /gi, ' & ')
+      .replace(/^./, function (first) { return first.toUpperCase(); });
+  }
+
   function formatTemp(value) {
     var rounded = value < 0 ? -Math.round(Math.abs(value)) : Math.round(value);
     return (rounded > 0 ? '+' : '') + rounded + '\u00B0C';
@@ -734,6 +743,7 @@
     var logo = findLogo();
     if (logo && logo.parentNode) {
       logo.parentNode.insertBefore(slot, logo.nextSibling);
+      logo.parentNode.classList.add('amx-has-weather');
     } else {
       var hero = document.querySelector('.page-hero') || document.querySelector('main') || document.body;
       slot.classList.add('amx-w-slot--standalone');
@@ -1096,7 +1106,7 @@
       frames.push({ key: 'place', icon: base, main: formatTemp(current.temp), cap: location.name,
         label: location.name + ': ' + formatTemp(current.temp) + ', ' + (current.condition ? (current.fromForecast ? 'forecast ' : '') + current.condition : 'conditions unavailable') });
       if (current.condition) {
-        frames.push({ key: 'conditions', icon: base, main: formatTemp(current.temp), cap: current.condition,
+        frames.push({ key: 'conditions', icon: base, main: formatTemp(current.temp), cap: compactCondition(current.condition),
           label: basis + ' in ' + location.name + ': ' + current.condition + ', ' + formatTemp(current.temp) });
       }
     }
@@ -1378,7 +1388,7 @@
   var api = {
     LOCATIONS: LOCATIONS, STATIONS: STATIONS, resolveLocation: resolveLocation, detectTopic: detectTopic,
     zonedParts: zonedParts, getTheme: getTheme, getTip: getTip, computeFeelsLike: computeFeelsLike,
-    parseFeature: parseFeature, kindFromText: kindFromText, formatTemp: formatTemp, formatTime: formatTime, buildFrames: buildFrames,
+    parseFeature: parseFeature, kindFromText: kindFromText, formatTemp: formatTemp, formatTime: formatTime, compactCondition: compactCondition, buildFrames: buildFrames,
     weatherSvg: weatherSvg, glyphSvg: glyphSvg, mascotSvg: mascotSvg, MASCOT_ART: MASCOT_ART, garlandTile: garlandTile,
     HOLIDAYS: HOLIDAYS, SEASONS: SEASONS, usableEntry: usableEntry
   };
