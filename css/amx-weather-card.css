@@ -174,44 +174,78 @@
 .amx-w-rays {
   transform-box: fill-box;
   transform-origin: center;
-  animation: amx-w-spin 14s linear infinite;
+  animation: amx-w-spin 7s linear infinite;
+}
+
+.amx-w-sundisc {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: amx-w-sunpulse 2.2s ease-in-out infinite;
+}
+
+.amx-w-icon {
+  animation: amx-w-float 3s ease-in-out infinite;
 }
 
 .amx-w-cloud {
-  animation: amx-w-drift 5s ease-in-out infinite alternate;
+  animation: amx-w-drift 3.4s ease-in-out infinite alternate;
+}
+
+.amx-w-cloud + .amx-w-cloud,
+.amx-w-cloud:nth-of-type(2) {
+  animation-duration: 4.2s;
+  animation-direction: alternate-reverse;
 }
 
 .amx-w-drops path {
-  animation: amx-w-fall 1.1s linear infinite;
+  animation: amx-w-fall 0.9s linear infinite;
 }
 
-.amx-w-drops .d2 { animation-delay: 0.35s; }
-.amx-w-drops .d3 { animation-delay: 0.7s; }
+.amx-w-drops .d2 { animation-delay: 0.22s; }
+.amx-w-drops .d3 { animation-delay: 0.45s; }
+.amx-w-drops .d4 { animation-delay: 0.67s; }
 
 .amx-w-flakes circle {
-  animation: amx-w-snow 2.6s ease-in-out infinite;
+  animation: amx-w-snow 2s ease-in-out infinite;
 }
 
-.amx-w-flakes .f2 { animation-delay: 0.8s; }
-.amx-w-flakes .f3 { animation-delay: 1.6s; }
+.amx-w-flakes .f2 { animation-delay: 0.5s; }
+.amx-w-flakes .f3 { animation-delay: 1s; }
+.amx-w-flakes .f4 { animation-delay: 1.5s; }
 
 .amx-w-bolt {
-  animation: amx-w-flash 2.4s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: amx-w-flash 1.8s linear infinite;
 }
 
 .amx-w-fog path {
-  animation: amx-w-slide 3.6s ease-in-out infinite alternate;
+  animation: amx-w-slide 2.6s ease-in-out infinite alternate;
 }
 
-.amx-w-fog .l2 { animation-delay: -1.2s; }
-.amx-w-fog .l3 { animation-delay: -2.4s; }
+.amx-w-fog .l2 { animation-delay: -0.9s; }
+.amx-w-fog .l3 { animation-delay: -1.8s; }
+
+.amx-w-moon {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: amx-w-rock 3.6s ease-in-out infinite alternate;
+}
 
 .amx-w-star {
-  animation: amx-w-twinkle 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: amx-w-twinkle 1.6s ease-in-out infinite;
 }
 
 .amx-w-star-b {
-  animation-delay: -1.2s;
+  animation-delay: -0.8s;
+}
+
+.amx-w-warn {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: amx-w-wobble 1.1s ease-in-out infinite;
 }
 
 @keyframes amx-w-spin { to { transform: rotate(360deg); } }
@@ -222,12 +256,139 @@
 }
 @keyframes amx-w-bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-2px) rotate(6deg); } }
 @keyframes amx-w-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes amx-w-drift { from { transform: translateX(-1.6px); } to { transform: translateX(1.6px); } }
-@keyframes amx-w-fall { 0% { transform: translateY(-3px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(4px); opacity: 0; } }
-@keyframes amx-w-snow { 0%, 100% { transform: translate(-1.5px, -2px); opacity: 0.6; } 50% { transform: translate(1.5px, 2px); opacity: 1; } }
-@keyframes amx-w-flash { 0%, 68%, 100% { opacity: 1; } 72% { opacity: 0.25; } 78% { opacity: 1; } 84% { opacity: 0.4; } }
-@keyframes amx-w-slide { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
-@keyframes amx-w-twinkle { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+@keyframes amx-w-drift { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -1.5px); } }
+@keyframes amx-w-fall { 0% { transform: translate(1px, -4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(-2px, 8px); opacity: 0; } }
+@keyframes amx-w-snow { 0% { transform: translate(-2px, -4px); opacity: 0; } 20% { opacity: 1; } 60% { transform: translate(2.5px, 3px); } 100% { transform: translate(-1px, 9px); opacity: 0; } }
+@keyframes amx-w-flash { 0%, 62%, 100% { opacity: 1; transform: scale(1); } 66% { opacity: 0.2; transform: scale(1.18); } 72% { opacity: 1; transform: scale(1); } 78% { opacity: 0.35; transform: scale(1.12); } 84% { opacity: 1; transform: scale(1); } }
+@keyframes amx-w-slide { from { transform: translateX(-4px); } to { transform: translateX(4px); } }
+@keyframes amx-w-twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.35); } }
+@keyframes amx-w-sunpulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+@keyframes amx-w-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-1.6px) rotate(2deg); } }
+@keyframes amx-w-rock { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes amx-w-wobble { 0%, 100% { transform: rotate(-7deg) scale(1); } 50% { transform: rotate(7deg) scale(1.08); } }
+@keyframes amx-w-alertpulse {
+  0% { box-shadow: 0 0 0 0 rgba(var(--amx-alert-rgb), 0.6), 0 4px 14px rgba(16, 30, 60, 0.1); }
+  70% { box-shadow: 0 0 0 12px rgba(var(--amx-alert-rgb), 0), 0 4px 14px rgba(16, 30, 60, 0.1); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--amx-alert-rgb), 0), 0 4px 14px rgba(16, 30, 60, 0.1); }
+}
+@keyframes amx-w-popin { from { opacity: 0; transform: translateX(var(--amx-pop-x, 0px)) translateY(-8px) scale(0.94); } to { opacity: 1; transform: translateX(var(--amx-pop-x, 0px)) translateY(0) scale(1); } }
+
+/* ---------- Active weather alert: pulsing badge and small pop-up ---------- */
+
+.amx-w[data-alert="warning"] { --amx-alert: #d32f2f; --amx-alert-rgb: 211, 47, 47; }
+.amx-w[data-alert="watch"] { --amx-alert: #ef6c00; --amx-alert-rgb: 239, 108, 0; }
+.amx-w[data-alert="advisory"],
+.amx-w[data-alert="statement"] { --amx-alert: #f9a825; --amx-alert-rgb: 249, 168, 37; }
+
+.amx-w[data-alert] .amx-w-btn {
+  border-color: var(--amx-alert);
+  animation: amx-w-alertpulse 1.8s ease-out infinite;
+}
+
+.amx-w[data-alert] .amx-w-badge {
+  animation-duration: 3s;
+}
+
+.amx-w-pop {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 10px);
+  left: 0;
+  width: min(292px, calc(100vw - 16px));
+  padding: 12px 40px 12px 14px;
+  color: var(--text, #121826);
+  background: #fff;
+  border: 1px solid var(--line, #dfe6f1);
+  border-left: 5px solid var(--amx-alert, #f9a825);
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(16, 30, 60, 0.24);
+  font-size: 13px;
+  line-height: 1.35;
+  transform: translateX(var(--amx-pop-x, 0px));
+}
+
+.amx-w-pop[hidden],
+.amx-w-pop [hidden] {
+  display: none;
+}
+
+.amx-w-pop--in {
+  animation: amx-w-popin 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+.amx-w-pop :where(p, a, strong, span) {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.amx-w-pop-label {
+  width: max-content;
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  color: #fff;
+  background: var(--amx-alert, #f9a825);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.amx-w[data-alert="watch"] .amx-w-pop-label,
+.amx-w[data-alert="advisory"] .amx-w-pop-label,
+.amx-w[data-alert="statement"] .amx-w-pop-label {
+  color: #2b1a00;
+}
+
+.amx-w-pop-title {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.amx-w-pop-text {
+  margin-top: 4px;
+}
+
+.amx-w-pop-when {
+  margin-top: 6px;
+  color: var(--muted, #566070);
+  font-size: 12px;
+}
+
+.amx-w-pop-link {
+  margin-top: 6px;
+  color: #0b57d0;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.amx-w-pop-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  color: var(--muted, #566070);
+  background: transparent;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.amx-w-pop-close:hover { background: #eef2f8; }
+
+.amx-w-pop-link:focus-visible,
+.amx-w-pop-close:focus-visible {
+  outline: 3px solid var(--amx-alert, #f9a825);
+  outline-offset: 2px;
+}
 
 /* ---------- Garland on the hero card ---------- */
 
@@ -603,6 +764,10 @@
   .amx-garland-glow {
     opacity: 0.6;
   }
+
+  .amx-w[data-alert] .amx-w-btn {
+    box-shadow: 0 0 0 3px rgba(var(--amx-alert-rgb), 0.4);
+  }
 }
 
 html[data-amx-motion="off"] .amx-w-slot *,
@@ -623,4 +788,8 @@ html[data-amx-motion="off"] .amx-burst {
 html[data-amx-motion="off"] .amx-garland::before,
 html[data-amx-motion="off"] .amx-garland-glow {
   opacity: 0.6;
+}
+
+html[data-amx-motion="off"] .amx-w[data-alert] .amx-w-btn {
+  box-shadow: 0 0 0 3px rgba(var(--amx-alert-rgb), 0.4);
 }

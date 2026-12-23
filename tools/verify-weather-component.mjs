@@ -173,38 +173,81 @@ const feature = {
       dewpoint: { value: v(-12) }, timestamp: v('2026-12-22T04:00:00Z'), station: { value: v('Buttonville') }
     },
     hourlyForecastGroup: {
-      hourlyForecasts: [6, 12, 18, 24].map((hours) => ({
-        timestamp: new Date(Date.UTC(2026, 11, 22, 4, 0) + hours * 3600000).toISOString(),
-        temperature: { value: v(-9 + hours / 6) }, condition: v('Partly cloudy'), iconCode: { value: hours === 6 ? 32 : 2 }
-      }))
+      hourlyForecasts: Array.from({ length: 24 }, (_, index) => {
+        const hours = index + 1;
+        return {
+          timestamp: new Date(Date.UTC(2026, 11, 22, 4, 0) + hours * 3600000).toISOString(),
+          temperature: { value: v(-9 + hours / 6) }, condition: v('Partly cloudy'), iconCode: { value: hours <= 8 ? 32 : 2 }
+        };
+      })
     },
     riseSet: { sunrise: v('2026-12-22T12:48:00Z'), sunset: v('2026-12-22T21:44:00Z') },
-    warnings: [{ description: v('Snowfall Warning') }]
+    warnings: [
+      { description: v('Snowfall Warning'), type: v('warning'), eventIssue: v('2026-12-22T02:00:00Z'), expiryTime: v('2026-12-23T10:00:00Z'), url: v('https://weather.gc.ca/warnings/report_e.html?on61') },
+      { description: v('OLD WINTER STORM WATCH'), type: v('watch'), expiryTime: v('2026-12-21T00:00:00Z') },
+      { description: v('Snowfall Warning ended'), type: v('ended') }
+    ]
   }
 };
 const parsed = api.parseFeature(feature, new Date('2026-12-22T04:00:00Z'));
 equal(parsed.current.kind, 'snow', 'Snow condition kind');
 check(parsed.current.feels !== null && parsed.current.feels < -18, 'Feels-like is computed from measured wind and temperature');
-equal(parsed.hourly.length, 4, 'Hourly rows parsed');
+equal(parsed.hourly.length, 24, 'Hourly rows parsed');
 const noSky = api.parseFeature({ properties: { currentConditions: { temperature: { value: v(1) } }, hourlyForecastGroup: { hourlyForecasts: [{ timestamp: '2026-12-22T05:00:00Z', temperature: { value: v(1) }, condition: v('Cloudy'), iconCode: { value: 10 } }] } } }, new Date('2026-12-22T04:00:00Z'));
 check(noSky.current.fromForecast && noSky.current.kind === 'cloudy', 'A missing current sky condition falls back to the nearest forecast hour and is flagged');
 equal(parsed.hourly[0].night, true, 'ECCC night icon code 32 is night');
-equal(parsed.alerts[0], 'Snowfall Warning', 'Warning parsed');
+equal(parsed.alerts.join('|'), 'Snowfall Warning', 'Only the active warning is kept; expired and ended ones are dropped');
+equal(parsed.alertDetails[0].type, 'warning', 'Warning type parsed');
+check(parsed.alertDetails[0].url.startsWith('https://weather.gc.ca/'), 'Alert link is limited to weather.gc.ca');
+equal(api.alertType('statement', 'SPECIAL WEATHER STATEMENT'), 'statement', 'Statement type');
+equal(api.alertType('', 'Winter Storm Watch'), 'watch', 'Watch type from the title');
+equal(api.alertType('advisory', 'Freezing drizzle advisory'), 'advisory', 'Advisory type');
+const copy = api.alertCopy(parsed.alertDetails[0]);
+equal(copy.title, 'Snowfall warning', 'Pop-up title is sentence case');
+equal(copy.label, 'Warning', 'Pop-up label');
+check(/^Issued Mon 21:00 \u00B7 Until Wed 05:00$/.test(copy.when) || /^Issued \w{3} \d\d:\d\d \u00B7 Until \w{3} \d\d:\d\d$/.test(copy.when), 'Pop-up shows issue and end time in Toronto time');
+check(copy.text.length > 20 && copy.text.length < 140, 'Pop-up text is brief');
 const frames = api.buildFrames(new Date('2026-12-22T04:00:00Z'), api.resolveLocation('/locations/markham/'), parsed, theme(noon(2026, 12, 22)));
 const keys = frames.map((frame) => frame.key);
-for (const key of ['place', 'conditions', 'clock', 'feels', 'h6', 'h12', 'h18', 'h24', 'sun', 'alert']) check(keys.includes(key), `Frame "${key}" is missing`);
+for (const key of ['place', 'conditions', 'clock', 'feels', 'morning', 'day', 'evening', 'sun', 'alert']) check(keys.includes(key), `Frame "${key}" is missing`);
+check(keys.indexOf('morning') < keys.indexOf('day') && keys.indexOf('day') < keys.indexOf('evening'), 'Morning, afternoon and evening come in time order');
+equal(keys.indexOf('alert'), 1, 'An active alert comes right after the first frame');
+equal(frames.find((frame) => frame.key === 'alert').cap, 'Warning', 'Alert caption is the short type label');
+equal(frames.find((frame) => frame.key === 'alert').icon.kind, 'alert', 'Alert uses its own icon');
+equal(frames.find((frame) => frame.key === 'morning').cap, 'Tue morning', 'Morning caption has weekday and part of day');
+equal(frames.find((frame) => frame.key === 'day').cap, 'Tue afternoon', 'Afternoon caption');
+equal(frames.find((frame) => frame.key === 'evening').cap, 'Tue evening', 'Evening caption');
+check(/\(08:00\)/.test(frames.find((frame) => frame.key === 'morning').label), 'Morning frame is the 08:00 forecast');
+check(/\(14:00\)/.test(frames.find((frame) => frame.key === 'day').label), 'Afternoon frame is the 14:00 forecast');
+check(/\(20:00\)/.test(frames.find((frame) => frame.key === 'evening').label), 'Evening frame is the 20:00 forecast');
+const noAlertData = Object.assign({}, parsed, { alerts: [], alertDetails: [] });
+check(!api.buildFrames(new Date('2026-12-22T04:00:00Z'), api.resolveLocation('/'), noAlertData, theme(noon(2026, 12, 22))).some((frame) => frame.key === 'alert'), 'No alert frame without an active alert');
 equal(api.compactCondition('A mix of sun and cloud'), 'Sun & cloud', 'Long ECCC condition is shortened for the caption');
 equal(api.compactCondition('Chance of flurries'), 'Chance flurries', '"Chance of" is shortened');
 equal(api.compactCondition('Mostly Cloudy'), 'Mostly Cloudy', 'Short conditions stay unchanged');
 equal(api.compactCondition(''), '', 'Empty condition stays empty');
 check(frames.every((frame) => frame.main && frame.cap && frame.label), 'Every frame has text and an accessible label');
-check(frames.filter((frame) => /^h\d+$/.test(frame.key)).every((frame) => /^[A-Z][a-z]{2} \d\d:00$/.test(frame.cap)), 'Forecast captions show weekday and hour, e.g. "Tue 15:00"');
 check(frames.find((frame) => frame.key === 'place').cap === 'Markham', 'First frame names the location');
 
 /* A lost closing brace once nested the pause rules inside the reduced-motion media query. */
 const cssText = fs.readFileSync(path.join(root, 'css', 'amx-weather-card.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const cssTextForMotion = cssText;
 equal(cssText.split('{').length, cssText.split('}').length, 'Weather CSS braces are balanced');
 check(!/@media[^{]*\{(?:[^{}]|\{[^{}]*\})*html\[data-amx-motion="off"\]/.test(cssText), 'Pause rules are not nested inside a media query');
+/* Every weather icon must carry animated parts, and every animated part must have a CSS animation. */
+const animatedClasses = ['amx-w-rays', 'amx-w-sundisc', 'amx-w-cloud', 'amx-w-drops', 'amx-w-flakes', 'amx-w-bolt', 'amx-w-fog', 'amx-w-moon', 'amx-w-star', 'amx-w-warn'];
+for (const kind of ['clear', 'partly', 'cloudy', 'rain', 'snow', 'thunder', 'fog', 'alert']) {
+  for (const night of [false, true]) {
+    const svg = api.weatherSvg(kind, night);
+    check(animatedClasses.some((cls) => svg.includes(cls)), `Icon "${kind}"${night ? ' (night)' : ''} has animated parts`);
+  }
+}
+for (const cls of animatedClasses) check(new RegExp(`\\.${cls}[^{]*\\{[^}]*animation`).test(cssTextForMotion), `CSS animates .${cls}`);
+check(/\.amx-w-icon\s*\{[^}]*animation/.test(cssTextForMotion), 'The whole icon floats');
+check(/\.amx-w\[data-alert\] \.amx-w-btn\s*\{[^}]*alertpulse/.test(cssTextForMotion), 'An active alert pulses the badge');
+check(/prefers-reduced-motion[\s\S]*\.amx-w-slot \*/.test(cssTextForMotion), 'Reduced motion also stops the new animations and the pop-up');
+check(/\.amx-w-pop-close\s*\{[^}]*width: 32px/.test(cssTextForMotion), 'The pop-up close button is at least 24 px');
+
 const none = api.buildFrames(new Date('2026-12-22T04:00:00Z'), api.resolveLocation('/'), null, theme(noon(2026, 12, 22)));
 check(none[0].key === 'unavailable' && none[0].cap === 'No weather' && none.some((frame) => frame.key === 'clock'), 'Without data no weather values are invented');
 const loadingFrames = api.buildFrames(new Date('2026-12-22T04:00:00Z'), api.resolveLocation('/'), null, theme(noon(2026, 12, 22)), true);

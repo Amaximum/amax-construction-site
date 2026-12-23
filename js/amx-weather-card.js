@@ -276,6 +276,42 @@
     }
   }
 
+  /* ---------- Weather alerts: type, short label and the wording of the small pop-up ---------- */
+
+  var ALERT_LABELS = { warning: 'Warning', watch: 'Watch', advisory: 'Advisory', statement: 'Statement' };
+  var ALERT_TEXT = {
+    warning: 'Hazardous weather is happening or expected soon. Take precautions and check the official details.',
+    watch: 'Conditions are favourable for hazardous weather. Stay alert and be ready to act.',
+    advisory: 'Weather may affect travel or outdoor plans. Take care.',
+    statement: 'Environment Canada has issued a weather statement. Conditions may affect travel or outdoor plans.'
+  };
+
+  function sentenceCase(text) {
+    var t = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  function alertType(rawType, title) {
+    var t = (String(title || '') + ' ' + String(rawType || '')).toLowerCase();
+    if (/warning/.test(t)) return 'warning';
+    if (/watch/.test(t)) return 'watch';
+    if (/advisory/.test(t)) return 'advisory';
+    return 'statement';
+  }
+
+  function alertCopy(detail) {
+    var when = [];
+    if (detail.issued) when.push('Issued ' + formatDayTime(new Date(detail.issued)));
+    if (detail.expires) when.push('Until ' + formatDayTime(new Date(detail.expires)));
+    return {
+      title: sentenceCase(detail.title),
+      label: ALERT_LABELS[detail.type] || 'Alert',
+      text: ALERT_TEXT[detail.type] || ALERT_TEXT.statement,
+      when: when.join(' \u00B7 '),
+      url: detail.url || ''
+    };
+  }
+
   function kindFromText(text) {
     var t = String(text || '').toLowerCase();
     if (/thunder|storm|lightning/.test(t)) return 'thunder';
@@ -310,7 +346,7 @@
   function parseFeature(feature, now) {
     var props = (feature && feature.properties) || {};
     var cc = props.currentConditions || {};
-    var out = { current: null, hourly: [], sunrise: '', sunset: '', alerts: [], station: '', observedAt: '', sourceUrl: '' };
+    var out = { current: null, hourly: [], sunrise: '', sunset: '', alerts: [], alertDetails: [], station: '', observedAt: '', sourceUrl: '' };
     var temp = num(cc.temperature && cc.temperature.value);
     var condition = en(cc.condition);
     var code = num(cc.iconCode && cc.iconCode.value);
@@ -361,7 +397,18 @@
 
     (Array.isArray(props.warnings) ? props.warnings : []).forEach(function (warning) {
       var text = en(warning && (warning.description || warning.type)).trim();
-      if (text && !/ended|no watches or warnings/i.test(text) && out.alerts.indexOf(text) === -1) out.alerts.push(text);
+      if (!text || /ended|no watches or warnings/i.test(text) || out.alerts.indexOf(text) !== -1) return;
+      var expires = Date.parse(en(warning.expiryTime));
+      if (isFinite(expires) && expires < (now || new Date()).getTime()) return;
+      var issued = Date.parse(en(warning.eventIssue));
+      out.alerts.push(text);
+      out.alertDetails.push({
+        title: text,
+        type: alertType(en(warning.type), text),
+        issued: isFinite(issued) ? issued : 0,
+        expires: isFinite(expires) ? expires : 0,
+        url: trustedWeatherUrl(warning.url)
+      });
     });
 
     if (!out.current && !out.hourly.length) throw new Error('ECCC record has no usable weather data');
@@ -473,6 +520,10 @@
     return zonedParts(date).weekday + ' ' + formatHour(date);
   }
 
+  function formatDayTime(date) {
+    return zonedParts(date).weekday + ' ' + formatTime(date);
+  }
+
   /* ---------- Inline SVG artwork (vector, crisp at any density) ---------- */
 
   var CLOUD = '<circle cx="15" cy="27" r="7"/><circle cx="25" cy="21" r="10"/><circle cx="35" cy="27" r="7"/><rect x="15" y="27" width="20" height="7"/>';
@@ -480,11 +531,11 @@
   function sunSvg(cx, cy, scale) {
     return '<g transform="translate(' + cx + ' ' + cy + ') scale(' + scale + ')"><g class="amx-w-rays" stroke="#ffb000" stroke-width="3.2" stroke-linecap="round" fill="none">' +
       '<path d="M0-20v5M0 15v5M-20 0h5M15 0h5M-14.1-14.1l3.5 3.5M10.6 10.6l3.5 3.5M-14.1 14.1l3.5-3.5M10.6-10.6l3.5-3.5"/></g>' +
-      '<circle r="9.5" fill="#ffc21a"/></g>';
+      '<circle class="amx-w-sundisc" r="9.5" fill="#ffc21a"/></g>';
   }
 
   function moonSvg(cx, cy, scale) {
-    return '<g transform="translate(' + cx + ' ' + cy + ') scale(' + scale + ')"><path d="M7-15A16 16 0 1 0 16 9 13 13 0 0 1 7-15z" fill="#dbe3f1" stroke="#b9c5da" stroke-width="1"/>' +
+    return '<g transform="translate(' + cx + ' ' + cy + ') scale(' + scale + ')"><g class="amx-w-moon"><path d="M7-15A16 16 0 1 0 16 9 13 13 0 0 1 7-15z" fill="#dbe3f1" stroke="#b9c5da" stroke-width="1"/></g>' +
       '<circle class="amx-w-star" cx="14" cy="-12" r="1.8" fill="#f5d76e"/><circle class="amx-w-star amx-w-star-b" cx="19" cy="-3" r="1.4" fill="#f5d76e"/></g>';
   }
 
@@ -502,15 +553,18 @@
     else if (kind === 'cloudy') body = cloudSvg(-2, -3, 0.78, mid) + cloudSvg(6, 8, 0.9, light);
     else if (kind === 'rain') {
       body = cloudSvg(3, -1, 0.9, mid) +
-        '<g class="amx-w-drops" stroke="#2f80d1" stroke-width="2.8" stroke-linecap="round"><path class="d1" d="M16 39l-1.6 4.6"/><path class="d2" d="M25 39l-1.6 4.6"/><path class="d3" d="M34 39l-1.6 4.6"/></g>';
+        '<g class="amx-w-drops" stroke="#2f80d1" stroke-width="2.8" stroke-linecap="round"><path class="d1" d="M13 39l-1.6 4.6"/><path class="d2" d="M21 39l-1.6 4.6"/><path class="d3" d="M29 39l-1.6 4.6"/><path class="d4" d="M37 39l-1.6 4.6"/></g>';
     } else if (kind === 'snow') {
       body = cloudSvg(3, -1, 0.9, mid) +
-        '<g class="amx-w-flakes" fill="#6fa8dc"><circle class="f1" cx="16" cy="41" r="2.2"/><circle class="f2" cx="25" cy="42" r="2.2"/><circle class="f3" cx="34" cy="41" r="2.2"/></g>';
+        '<g class="amx-w-flakes" fill="#6fa8dc"><circle class="f1" cx="14" cy="41" r="2.2"/><circle class="f2" cx="22" cy="42" r="2.2"/><circle class="f3" cx="30" cy="41" r="2.2"/><circle class="f4" cx="37" cy="42" r="2"/></g>';
     } else if (kind === 'thunder') {
       body = cloudSvg(3, -2, 0.9, dark) + '<path class="amx-w-bolt" d="M26 30l-7 10h5l-2 8 9-12h-5l3-6z" fill="#ffc21a" stroke="#e59e00" stroke-width="1" stroke-linejoin="round"/>';
     } else if (kind === 'fog') {
       body = cloudSvg(5, -3, 0.82, light) +
         '<g class="amx-w-fog" stroke="#8fa0b5" stroke-width="3" stroke-linecap="round"><path class="l1" d="M9 33h30"/><path class="l2" d="M13 39h26"/><path class="l3" d="M9 45h22"/></g>';
+    } else if (kind === 'alert') {
+      body = '<g class="amx-w-warn"><path d="M24 5L45 41H3z" fill="#ffc21a" stroke="#e59e00" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<path d="M24 17v13" stroke="#7a3d00" stroke-width="3.6" stroke-linecap="round"/><circle cx="24" cy="35" r="2.3" fill="#7a3d00"/></g>';
     } else body = celestial(24, 24, 1);
 
     return '<svg viewBox="0 0 48 48" width="100%" height="100%" focusable="false" aria-hidden="true">' + body + '</svg>';
@@ -738,6 +792,25 @@
     button.appendChild(badge);
     button.appendChild(text);
     box.appendChild(button);
+
+    /* Small pop-up for an active weather alert; it stays hidden otherwise. */
+    var pop = el('div', 'amx-w-pop');
+    var popTitle = el('strong', 'amx-w-pop-title');
+    var popLabel = el('span', 'amx-w-pop-label');
+    var popText = el('p', 'amx-w-pop-text');
+    var popWhen = el('p', 'amx-w-pop-when');
+    var popLink = el('a', 'amx-w-pop-link', 'Official details');
+    var popClose = el('button', 'amx-w-pop-close', '\u00D7');
+    pop.hidden = true;
+    pop.setAttribute('role', 'status');
+    pop.setAttribute('aria-live', 'polite');
+    popClose.type = 'button';
+    popClose.setAttribute('aria-label', 'Close weather alert');
+    popLink.target = '_blank';
+    popLink.rel = 'noopener noreferrer';
+    popLink.hidden = true;
+    [popClose, popLabel, popTitle, popText, popWhen, popLink].forEach(function (node) { pop.appendChild(node); });
+    box.appendChild(pop);
     slot.appendChild(box);
 
     var logo = findLogo();
@@ -749,7 +822,8 @@
       slot.classList.add('amx-w-slot--standalone');
       hero.insertBefore(slot, hero.firstChild);
     }
-    return { slot: slot, box: box, button: button, icon: icon, emblem: emblem, main: main, cap: cap };
+    return { slot: slot, box: box, button: button, icon: icon, emblem: emblem, main: main, cap: cap,
+      pop: pop, popTitle: popTitle, popLabel: popLabel, popText: popText, popWhen: popWhen, popLink: popLink, popClose: popClose };
   }
 
   function buildFooter() {
@@ -1119,19 +1193,21 @@
         label: 'Feels like ' + formatTemp(current.feels) + ' (' + current.feelsType.toLowerCase() + ')' });
     }
 
-    var used = {};
-    [6, 12, 18, 24].forEach(function (hours) {
-      var target = now.getTime() + hours * 3600000;
+    /* One day in three steps: the next morning (08:00), afternoon (14:00) and evening (20:00), in time order. */
+    var steps = [];
+    [{ key: 'morning', name: 'morning', hour: 8 }, { key: 'day', name: 'afternoon', hour: 14 }, { key: 'evening', name: 'evening', hour: 20 }].forEach(function (part) {
       var best = null;
       hourly.forEach(function (hour) {
-        var gap = Math.abs(hour.t - target);
-        if (gap <= 45 * 60000 && (!best || gap < best.gap)) best = { hour: hour, gap: gap };
+        if (hour.t < now.getTime() - 30 * 60000 || zonedParts(new Date(hour.t)).hour !== part.hour) return;
+        if (!best || hour.t < best.t) best = hour;
       });
-      if (!best || used[best.hour.t]) return;
-      used[best.hour.t] = true;
-      var when = formatDayHour(new Date(best.hour.t), now);
-      frames.push({ key: 'h' + hours, icon: { kind: best.hour.kind, night: best.hour.night }, main: formatTemp(best.hour.temp), cap: when,
-        label: 'Forecast for ' + when + ': ' + formatTemp(best.hour.temp) + ', ' + (best.hour.condition || '') });
+      if (best) steps.push({ part: part, hour: best });
+    });
+    steps.sort(function (a, b) { return a.hour.t - b.hour.t; }).forEach(function (step) {
+      var date = new Date(step.hour.t);
+      var weekday = zonedParts(date).weekday;
+      frames.push({ key: step.part.key, icon: { kind: step.hour.kind, night: step.hour.night }, main: formatTemp(step.hour.temp), cap: weekday + ' ' + step.part.name,
+        label: weekday + ' ' + step.part.name + ' (' + formatTime(date) + '): ' + formatTemp(step.hour.temp) + (step.hour.condition ? ', ' + step.hour.condition : '') });
     });
 
     if (data) {
@@ -1142,9 +1218,12 @@
         frames.push({ key: 'sun', icon: { kind: 'clear', night: next.name === 'Sunrise' }, main: formatTime(new Date(next.t)), cap: next.name,
           label: next.name + ' at ' + formatTime(new Date(next.t)) });
       }
-      if (data.alerts && data.alerts.length) {
-        frames.push({ key: 'alert', icon: { kind: 'thunder', night: false }, main: 'Alert', cap: data.alerts[0], tone: 'alert',
-          label: 'Weather alert: ' + data.alerts.join('; ') });
+      if (data.alertDetails && data.alertDetails.length) {
+        var detail = data.alertDetails[0];
+        var alertFrame = { key: 'alert', icon: { kind: 'alert', night: false }, main: 'Alert', cap: ALERT_LABELS[detail.type] || 'Alert', tone: 'alert', alert: detail,
+          label: 'Weather alert: ' + data.alerts.join('; ') + ' (' + (ALERT_LABELS[detail.type] || 'alert').toLowerCase() + ')' };
+        /* An active alert comes right after the first frame, so it is seen early in every cycle. */
+        frames.splice(frames.length ? 1 : 0, 0, alertFrame);
       }
     }
 
@@ -1153,6 +1232,61 @@
         label: loading ? 'Loading weather for ' + location.name : 'Weather for ' + location.name + ' is temporarily unavailable' });
     }
     return frames;
+  }
+
+  /* ---------- Alert pop-up: appears when the badge reaches the alert frame ---------- */
+
+  var POP_SHOW_MS = 7000;
+  var POP_GAP_MS = 30000;
+
+  function positionPop() {
+    var ui = STATE.ui;
+    var slotRect = ui.slot.getBoundingClientRect();
+    var left = Math.max(8, Math.min(slotRect.left, global.innerWidth - ui.pop.offsetWidth - 8));
+    ui.pop.style.setProperty('--amx-pop-x', (left - slotRect.left).toFixed(1) + 'px');
+  }
+
+  function onPopKey(event) {
+    if (event.key === 'Escape' && STATE && STATE.ui && !STATE.ui.pop.hidden) hideAlertPopup(true);
+  }
+
+  function hideAlertPopup(dismissed) {
+    var ui = STATE.ui;
+    clearTimeout(STATE.popTimer);
+    STATE.popTimer = 0;
+    ui.pop.hidden = true;
+    ui.pop.classList.remove('amx-w-pop--in');
+    if (dismissed && STATE.popSignature) STATE.popDismissed[STATE.popSignature] = true;
+    document.removeEventListener('keydown', onPopKey);
+  }
+
+  function armPopTimer() {
+    clearTimeout(STATE.popTimer);
+    STATE.popTimer = setTimeout(function () { hideAlertPopup(false); }, POP_SHOW_MS);
+  }
+
+  function showAlertPopup(detail, force) {
+    var ui = STATE.ui;
+    var signature = detail.title + '|' + detail.type + '|' + detail.issued;
+    var now = Date.now();
+    if (!force && (STATE.popDismissed[signature] || now - STATE.popAt < POP_GAP_MS)) return;
+    var copy = alertCopy(detail);
+    ui.popLabel.textContent = copy.label;
+    ui.popTitle.textContent = copy.title;
+    ui.popText.textContent = copy.text;
+    ui.popWhen.textContent = copy.when;
+    ui.popWhen.hidden = !copy.when;
+    ui.popLink.hidden = !copy.url;
+    if (copy.url) ui.popLink.href = copy.url;
+    STATE.popSignature = signature;
+    STATE.popAt = now;
+    ui.pop.hidden = false;
+    ui.pop.classList.remove('amx-w-pop--in');
+    void ui.pop.offsetWidth;
+    ui.pop.classList.add('amx-w-pop--in');
+    positionPop();
+    armPopTimer();
+    document.addEventListener('keydown', onPopKey);
   }
 
   function renderFrame(animate) {
@@ -1168,6 +1302,8 @@
     ui.cap.textContent = frame.cap;
     ui.cap.setAttribute('data-long', frame.cap.length > 14 ? 'true' : 'false');
     ui.box.setAttribute('data-tone', frame.tone || 'normal');
+    var activeAlert = STATE.data && STATE.data.alertDetails && STATE.data.alertDetails[0];
+    if (activeAlert) ui.box.setAttribute('data-alert', activeAlert.type); else { ui.box.removeAttribute('data-alert'); if (!ui.pop.hidden) hideAlertPopup(false); }
     ui.button.setAttribute('aria-label', frame.label + (STATE.frames.length > 1 ? '. Press to show the next detail.' : ''));
     ui.button.title = frame.label;
     if (animate && motionAllowed()) {
@@ -1175,6 +1311,8 @@
       void ui.button.offsetWidth;
       ui.button.classList.add('amx-w-swap');
     }
+    if (animate && frame.key === 'alert' && frame.alert) showAlertPopup(frame.alert, STATE.manualStep);
+    STATE.manualStep = false;
   }
 
   function renderFooter() {
@@ -1340,7 +1478,8 @@
     STATE = {
       location: location, topic: topic, theme: theme, ui: ui, footer: footer, motionButton: footer.button, level: 'hero',
       data: null, savedAt: 0, stale: false, failed: false, frames: [], index: 0, iconSignature: '',
-      garland: null, cycleTimer: null, hold: false
+      garland: null, cycleTimer: null, hold: false,
+      popTimer: 0, popAt: 0, popDismissed: {}, popSignature: '', manualStep: false
     };
 
     applyMotion(storedMotionOff());
@@ -1351,9 +1490,18 @@
 
     ui.button.addEventListener('click', function () {
       STATE.index = (STATE.index + 1) % STATE.frames.length;
+      STATE.manualStep = true;
       renderFrame(true);
       schedule();
     });
+    ui.popClose.addEventListener('click', function () { hideAlertPopup(true); });
+    ['mouseenter', 'focusin'].forEach(function (name) {
+      ui.pop.addEventListener(name, function () { clearTimeout(STATE.popTimer); });
+    });
+    ['mouseleave', 'focusout'].forEach(function (name) {
+      ui.pop.addEventListener(name, function () { if (!ui.pop.hidden) armPopTimer(); });
+    });
+    global.addEventListener('resize', function () { if (!ui.pop.hidden) positionPop(); }, { passive: true });
     ['mouseenter', 'focusin'].forEach(function (name) {
       ui.box.addEventListener(name, function () { STATE.hold = true; schedule(); });
     });
@@ -1388,7 +1536,7 @@
   var api = {
     LOCATIONS: LOCATIONS, STATIONS: STATIONS, resolveLocation: resolveLocation, detectTopic: detectTopic,
     zonedParts: zonedParts, getTheme: getTheme, getTip: getTip, computeFeelsLike: computeFeelsLike,
-    parseFeature: parseFeature, kindFromText: kindFromText, formatTemp: formatTemp, formatTime: formatTime, compactCondition: compactCondition, buildFrames: buildFrames,
+    parseFeature: parseFeature, kindFromText: kindFromText, formatTemp: formatTemp, formatTime: formatTime, compactCondition: compactCondition, alertCopy: alertCopy, alertType: alertType, buildFrames: buildFrames,
     weatherSvg: weatherSvg, glyphSvg: glyphSvg, mascotSvg: mascotSvg, MASCOT_ART: MASCOT_ART, garlandTile: garlandTile,
     HOLIDAYS: HOLIDAYS, SEASONS: SEASONS, usableEntry: usableEntry
   };
