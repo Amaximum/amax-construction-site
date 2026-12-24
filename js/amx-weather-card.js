@@ -768,6 +768,7 @@
   function buildWidget(location, theme) {
     var slot = el('div', 'amx-w-slot');
     var box = el('div', 'amx-w');
+    var controls = el('div', 'amx-w-controls');
     var button = el('button', 'amx-w-btn');
     var badge = el('span', 'amx-w-badge');
     var ring = el('span', 'amx-w-ring');
@@ -791,7 +792,10 @@
     text.appendChild(cap);
     button.appendChild(badge);
     button.appendChild(text);
-    box.appendChild(button);
+    var settings = buildWeatherSettings();
+    controls.appendChild(button);
+    controls.appendChild(settings.toggle);
+    box.appendChild(controls);
 
     /* Small pop-up for an active weather alert; it stays hidden otherwise. */
     var pop = el('div', 'amx-w-pop');
@@ -811,6 +815,7 @@
     popLink.hidden = true;
     [popClose, popLabel, popTitle, popText, popWhen, popLink].forEach(function (node) { pop.appendChild(node); });
     box.appendChild(pop);
+    box.appendChild(settings.panel);
     slot.appendChild(box);
 
     var logo = findLogo();
@@ -822,40 +827,70 @@
       slot.classList.add('amx-w-slot--standalone');
       hero.insertBefore(slot, hero.firstChild);
     }
-    return { slot: slot, box: box, button: button, icon: icon, emblem: emblem, main: main, cap: cap,
+    return { slot: slot, box: box, button: button, icon: icon, emblem: emblem, main: main, cap: cap, settings: settings,
       pop: pop, popTitle: popTitle, popLabel: popLabel, popText: popText, popWhen: popWhen, popLink: popLink, popClose: popClose };
   }
 
-  function buildFooter() {
-    var wrap = el('div', 'amx-w-footer');
-    var info = el('p', 'amx-w-info');
-    var tip = el('p', 'amx-w-tip');
-    var credit = el('p', 'amx-w-credit');
+  function buildWeatherSettings() {
+    var panel = el('div', 'amx-w-settings');
+    var heading = el('strong', 'amx-w-settings-heading', 'Weather settings');
+    var toggle = el('button', 'amx-w-settings-toggle');
     var link = el('a', '', 'Data Source: Environment and Climate Change Canada');
-    var button = el('button', 'amx-w-motion', 'Pause weather animations');
+    var motion = el('button', 'amx-w-motion', 'Pause weather animations');
+    var close = el('button', 'amx-w-settings-close', 'Close');
 
-    info.hidden = true;
-    tip.hidden = true;
+    panel.id = 'amx-w-settings';
+    panel.hidden = true;
+    heading.id = 'amx-w-settings-heading';
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-labelledby', heading.id);
+    toggle.type = 'button';
+    toggle.title = 'Weather settings';
+    toggle.setAttribute('aria-label', toggle.title);
+    toggle.setAttribute('aria-controls', panel.id);
+    toggle.setAttribute('aria-expanded', 'false');
     link.href = 'https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.setAttribute('data-weather-source', '');
-    button.type = 'button';
-    button.setAttribute('aria-pressed', 'false');
-    credit.appendChild(link);
-    credit.appendChild(document.createTextNode(' '));
-    credit.appendChild(button);
-    wrap.appendChild(info);
-    wrap.appendChild(tip);
-    wrap.appendChild(credit);
+    motion.type = 'button';
+    motion.setAttribute('aria-pressed', 'false');
+    close.type = 'button';
+    [heading, motion, link, close].forEach(function (node) { panel.appendChild(node); });
+    return { panel: panel, toggle: toggle, motion: motion, close: close };
+  }
 
-    var host = document.querySelector('.site-footer') || document.querySelector('footer');
-    if (!host) {
-      host = el('footer', 'site-footer');
-      document.body.appendChild(host);
+  function initWeatherSettings(ui) {
+    var settings = ui.settings;
+    function dismiss(restoreFocus) {
+      settings.panel.hidden = true;
+      settings.toggle.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('click', onOutside);
+      document.removeEventListener('focusin', onOutside);
+      document.removeEventListener('keydown', onKey);
+      if (restoreFocus) settings.toggle.focus({ preventScroll: true });
     }
-    host.appendChild(wrap);
-    return { wrap: wrap, info: info, tip: tip, button: button };
+    function onOutside(event) {
+      if (event.target !== settings.toggle && !settings.panel.contains(event.target)) dismiss(false);
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') dismiss(true);
+    }
+    settings.toggle.addEventListener('click', function () {
+      if (!settings.panel.hidden) { dismiss(true); return; }
+      settings.panel.hidden = false;
+      settings.toggle.setAttribute('aria-expanded', 'true');
+      positionWeatherPanel(ui.slot, settings.panel);
+      settings.motion.focus({ preventScroll: true });
+      document.addEventListener('click', onOutside);
+      document.addEventListener('focusin', onOutside);
+      document.addEventListener('keydown', onKey);
+    });
+    settings.close.addEventListener('click', function () { dismiss(true); });
+    settings.motion.addEventListener('click', function () {
+      applyMotion(document.documentElement.getAttribute('data-amx-motion') !== 'off');
+      schedule();
+    });
   }
 
   function findHeroHost() {
@@ -1241,11 +1276,14 @@
   var POP_SHOW_MS = 1000;
   var POP_GAP_MS = 30000;
 
+  function positionWeatherPanel(slot, panel) {
+    var slotRect = slot.getBoundingClientRect();
+    var left = Math.max(8, Math.min(slotRect.left, global.innerWidth - panel.offsetWidth - 8));
+    panel.style.setProperty('--amx-pop-x', (left - slotRect.left).toFixed(1) + 'px');
+  }
+
   function positionPop() {
-    var ui = STATE.ui;
-    var slotRect = ui.slot.getBoundingClientRect();
-    var left = Math.max(8, Math.min(slotRect.left, global.innerWidth - ui.pop.offsetWidth - 8));
-    ui.pop.style.setProperty('--amx-pop-x', (left - slotRect.left).toFixed(1) + 'px');
+    positionWeatherPanel(STATE.ui.slot, STATE.ui.pop);
   }
 
   function onPopKey(event) {
@@ -1319,42 +1357,6 @@
     STATE.manualStep = false;
   }
 
-  function renderFooter() {
-    var footer = STATE.footer, now = new Date(), location = STATE.location, data = STATE.data, theme = STATE.theme;
-    var pieces = [];
-    pieces.push('Weather for ' + location.name);
-    pieces.push(formatShortDate(now) + ', ' + formatTime(now) + ' ET');
-    pieces.push(theme.seasonLabel + (theme.holidayLabel ? ' \u00B7 ' + theme.holidayLabel : ''));
-
-    if (data && data.current) {
-      pieces.push(formatTemp(data.current.temp) + (data.current.condition ? ', ' + data.current.condition : ''));
-      if (data.current.feels !== null) pieces.push('Feels like ' + formatTemp(data.current.feels));
-    }
-    if (data && isFinite(Date.parse(data.sunrise))) pieces.push('Sunrise ' + formatTime(new Date(data.sunrise)));
-    if (data && isFinite(Date.parse(data.sunset))) pieces.push('Sunset ' + formatTime(new Date(data.sunset)));
-    if (data && data.alerts && data.alerts.length) pieces.push('Alert: ' + data.alerts.join('; '));
-
-    if (STATE.savedAt) {
-      var saved = new Date(STATE.savedAt);
-      pieces.push((STATE.stale ? 'Last successful update ' : 'Updated ') + formatShortDate(saved) + ', ' + formatTime(saved) + ' ET' + (STATE.stale ? ' (live update unavailable)' : ''));
-    } else if (STATE.failed) {
-      pieces.push('Live weather is temporarily unavailable');
-    } else {
-      pieces.push('Loading weather');
-    }
-    footer.info.textContent = pieces.join(' \u00B7 ');
-
-    footer.tip.textContent = '';
-    var tip = getTip(theme);
-    if (tip) {
-      var link = el('a', '', tip.label);
-      link.href = tip.href;
-      footer.tip.appendChild(document.createTextNode(tip.text));
-      footer.tip.appendChild(link);
-      footer.tip.appendChild(document.createTextNode('.'));
-    }
-  }
-
   function refreshFrames(keepKey) {
     var now = new Date();
     var previous = STATE.frames[STATE.index % STATE.frames.length];
@@ -1385,7 +1387,6 @@
     }
     refreshFrames(true);
     renderFrame(false);
-    renderFooter();
   }
 
   function applyData(result) {
@@ -1395,7 +1396,6 @@
     STATE.failed = false;
     refreshFrames(false);
     renderFrame(true);
-    renderFooter();
     schedule();
   }
 
@@ -1403,7 +1403,6 @@
     return loadStation(STATE.location.station).then(applyData).catch(function (error) {
       STATE.failed = !STATE.data;
       if (global.console && global.console.warn) global.console.warn('AMX weather unavailable.', error);
-      renderFooter();
       if (!STATE.data) { refreshFrames(false); renderFrame(false); }
     });
   }
@@ -1475,10 +1474,9 @@
     var topic = detectTopic(global.location.pathname);
     var theme = getTheme(new Date(), topic);
     var ui = buildWidget(location, theme);
-    var footer = buildFooter();
 
     STATE = {
-      location: location, topic: topic, theme: theme, ui: ui, footer: footer, motionButton: footer.button, level: 'hero',
+      location: location, topic: topic, theme: theme, ui: ui, motionButton: ui.settings.motion, level: 'hero',
       data: null, savedAt: 0, stale: false, failed: false, frames: [], index: 0, iconSignature: '',
       garland: null, cycleTimer: null, hold: false,
       popTimer: 0, popAt: 0, popDismissed: {}, popSignature: '', manualStep: false
@@ -1488,7 +1486,7 @@
     renderDecor();
     refreshFrames(false);
     renderFrame(false);
-    renderFooter();
+    initWeatherSettings(ui);
 
     ui.button.addEventListener('click', function () {
       STATE.index = (STATE.index + 1) % STATE.frames.length;
@@ -1497,16 +1495,15 @@
       schedule();
     });
     ui.popClose.addEventListener('click', function () { hideAlertPopup(true); });
-    global.addEventListener('resize', function () { if (!ui.pop.hidden) positionPop(); }, { passive: true });
+    global.addEventListener('resize', function () {
+      if (!ui.pop.hidden) positionPop();
+      if (!ui.settings.panel.hidden) positionWeatherPanel(ui.slot, ui.settings.panel);
+    }, { passive: true });
     ['mouseenter', 'focusin'].forEach(function (name) {
       ui.box.addEventListener(name, function () { STATE.hold = true; schedule(); });
     });
     ['mouseleave', 'focusout'].forEach(function (name) {
       ui.box.addEventListener(name, function () { STATE.hold = false; schedule(); });
-    });
-    footer.button.addEventListener('click', function () {
-      applyMotion(document.documentElement.getAttribute('data-amx-motion') !== 'off');
-      schedule();
     });
     if (global.matchMedia) {
       var query = global.matchMedia('(prefers-reduced-motion: reduce)');
