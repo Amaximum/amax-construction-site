@@ -248,6 +248,9 @@ check(/\.amx-w\[data-alert\] \.amx-w-btn\s*\{[^}]*alertpulse/.test(cssTextForMot
 check(/prefers-reduced-motion[\s\S]*\.amx-w-slot \*/.test(cssTextForMotion), 'Reduced motion also stops the new animations and the pop-up');
 check(/\.amx-w-pop-close\s*\{[^}]*width: 32px/.test(cssTextForMotion), 'The pop-up close button is at least 24 px');
 
+const siteJs = fs.readFileSync(path.join(root, 'js', 'site.js'), 'utf8');
+check(siteJs.includes('createWhatsAppGlyph') && !siteJs.includes("'whatsapp-icon'") && siteJs.includes('#25d366'), 'The header WhatsApp button uses the WhatsApp glyph on the official green');
+
 const none = api.buildFrames(new Date('2026-12-22T04:00:00Z'), api.resolveLocation('/'), null, theme(noon(2026, 12, 22)));
 check(none[0].key === 'unavailable' && none[0].cap === 'No weather' && none.some((frame) => frame.key === 'clock'), 'Without data no weather values are invented');
 const loadingFrames = api.buildFrames(new Date('2026-12-22T04:00:00Z'), api.resolveLocation('/'), null, theme(noon(2026, 12, 22)), true);

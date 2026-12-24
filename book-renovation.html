@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, follow">
   <link rel="canonical" href="https://www.amaximumconstruction.com/book-renovation.html">
   <title>Book Home Renovation | aMaximum Construction</title>
-  <link rel="stylesheet" href="/css/styles.css?v=20260923mobile">
+  <link rel="stylesheet" href="/css/styles.css?v=20261223ui1">
   <link rel="icon" href="/img/logo.png" type="image/svg+xml">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Book Home Renovation | aMaximum Construction">
@@ -17,8 +17,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Book Home Renovation | aMaximum Construction">
   <meta name="twitter:description" content="Book home renovation services with aMaximum Construction in Toronto & GTA. Share your project details and we'll confirm the earliest available time.">
-  <script src="/js/booking-form.js" defer></script>
-  <script src="/js/site.js?v=20261222dyn" defer></script>
+  <script src="/js/booking-form.js?v=20261223forms1" defer></script>
+  <script src="/js/site.js?v=20261223ui1" defer></script>
 </head>
 <body>
   <div class="topbar-wrap shell">
@@ -98,12 +98,12 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="consultDate">Preferred Date *</label>
-              <input type="date" id="consultDate" name="date" required>
+              <label for="consultDate">Preferred Date</label>
+              <input type="date" id="consultDate" name="date">
             </div>
             <div class="form-group">
-              <label for="timeSlot">Preferred Time Window *</label>
-              <select id="timeSlot" name="time" required>
+              <label for="timeSlot">Preferred Time Window</label>
+              <select id="timeSlot" name="time">
                 <option value="">Select time window...</option>
                 <option value="08:00-10:00">8:00 AM - 10:00 AM</option>
                 <option value="10:00-12:00">10:00 AM - 12:00 PM</option>
@@ -113,8 +113,8 @@
             </div>
           </div>
           <div class="form-group">
-            <label for="serviceType">Service Type *</label>
-            <select id="serviceType" name="serviceType" required>
+            <label for="serviceType">Service Type</label>
+            <select id="serviceType" name="serviceType">
               <option value="">Select service type...</option>
               <option value="Kitchen Renovation">Kitchen Renovation</option>
               <option value="Bathroom Renovation">Bathroom Renovation</option>
@@ -243,7 +243,7 @@
         clearValidationUi();
         var requiredSelectors = [
           '#clientName', '#clientPhone', '#clientEmail',
-          '#clientAddress', '#serviceType', '#consultDate', '#timeSlot'
+          '#clientAddress'
         ];
         var firstInvalid = null;
         for (var i = 0; i < requiredSelectors.length; i++) {

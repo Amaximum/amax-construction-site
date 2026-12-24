@@ -79,10 +79,10 @@
       clearValidation();
       var scalars = form.querySelectorAll('input:not([type="file"]),textarea,select');
       scalars.forEach(function (field) { if (typeof field.value === 'string') field.value = field.value.trim(); });
-      var required = ['#clientName', '#clientPhone', '#clientEmail', '#clientAddress', '#serviceType', '#consultDate', '#timeSlot'];
+      var required = form.querySelectorAll('[required]');
       for (var index = 0; index < required.length; index++) {
-        var field = form.querySelector(required[index]);
-        if (field && !field.value) return fail(field, 'Please complete all required fields.');
+        var field = required[index];
+        if (!field.value) return fail(field, 'Please complete all required fields.');
       }
       var email = form.querySelector('input[name="email"]');
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) return fail(email, 'Please enter a valid email address.');

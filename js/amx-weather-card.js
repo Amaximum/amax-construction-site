@@ -1236,7 +1236,7 @@
 
   /* ---------- Alert pop-up: appears when the badge reaches the alert frame ---------- */
 
-  var POP_SHOW_MS = 7000;
+  var POP_SHOW_MS = 1000;
   var POP_GAP_MS = 30000;
 
   function positionPop() {
@@ -1252,12 +1252,14 @@
 
   function hideAlertPopup(dismissed) {
     var ui = STATE.ui;
+    var restoreFocus = ui.pop.contains(document.activeElement);
     clearTimeout(STATE.popTimer);
     STATE.popTimer = 0;
     ui.pop.hidden = true;
     ui.pop.classList.remove('amx-w-pop--in');
     if (dismissed && STATE.popSignature) STATE.popDismissed[STATE.popSignature] = true;
     document.removeEventListener('keydown', onPopKey);
+    if (restoreFocus) ui.button.focus({ preventScroll: true });
   }
 
   function armPopTimer() {
@@ -1495,12 +1497,6 @@
       schedule();
     });
     ui.popClose.addEventListener('click', function () { hideAlertPopup(true); });
-    ['mouseenter', 'focusin'].forEach(function (name) {
-      ui.pop.addEventListener(name, function () { clearTimeout(STATE.popTimer); });
-    });
-    ['mouseleave', 'focusout'].forEach(function (name) {
-      ui.pop.addEventListener(name, function () { if (!ui.pop.hidden) armPopTimer(); });
-    });
     global.addEventListener('resize', function () { if (!ui.pop.hidden) positionPop(); }, { passive: true });
     ['mouseenter', 'focusin'].forEach(function (name) {
       ui.box.addEventListener(name, function () { STATE.hold = true; schedule(); });
