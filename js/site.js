@@ -56,16 +56,15 @@ topbarRight.insertBefore(wrap, menuBtn);
 function initWeatherCardAssets() {
 if (!document.querySelector('.topbar .logo')) return;
 if (document.querySelector('script[src*="/js/amx-weather-card.js"]')) return;
-var version = '?v=20261223ui1';
 function loadScript() {
 var script = document.createElement('script');
-script.src = '/js/amx-weather-card.js' + version;
+script.src = '/js/amx-weather-card.js?v=20261224footer1';
 script.defer = true;
 document.head.appendChild(script);
 }
 var stylesheet = document.createElement('link');
 stylesheet.rel = 'stylesheet';
-stylesheet.href = '/css/amx-weather-card.css' + version;
+stylesheet.href = '/css/amx-weather-card.css?v=20261223ui1';
 stylesheet.onload = loadScript;
 document.head.appendChild(stylesheet);
 }

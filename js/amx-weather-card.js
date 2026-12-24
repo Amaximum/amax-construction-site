@@ -831,10 +831,12 @@
     var info = el('p', 'amx-w-info');
     var tip = el('p', 'amx-w-tip');
     var credit = el('p', 'amx-w-credit');
-    var link = el('a', '', 'Weather information provided by Environment and Climate Change Canada.');
+    var link = el('a', '', 'Data Source: Environment and Climate Change Canada');
     var button = el('button', 'amx-w-motion', 'Pause weather animations');
 
-    link.href = 'https://weather.gc.ca/';
+    info.hidden = true;
+    tip.hidden = true;
+    link.href = 'https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.setAttribute('data-weather-source', '');
@@ -853,7 +855,7 @@
       document.body.appendChild(host);
     }
     host.appendChild(wrap);
-    return { wrap: wrap, info: info, tip: tip, link: link, button: button };
+    return { wrap: wrap, info: info, tip: tip, button: button };
   }
 
   function findHeroHost() {
@@ -1351,8 +1353,6 @@
       footer.tip.appendChild(link);
       footer.tip.appendChild(document.createTextNode('.'));
     }
-    if (data && data.sourceUrl) footer.link.href = data.sourceUrl;
-    footer.link.setAttribute('aria-label', 'Weather data for ' + location.name + ' from Environment and Climate Change Canada');
   }
 
   function refreshFrames(keepKey) {
