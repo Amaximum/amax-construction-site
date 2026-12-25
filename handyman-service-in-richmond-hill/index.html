@@ -165,6 +165,12 @@
   <meta http-equiv="X-Frame-Options" content="SAMEORIGIN">
   <meta http-equiv="Permissions-Policy" content="geolocation=(), camera=(), microphone=(), payment=()">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https:; frame-src https:; object-src 'none'; base-uri 'self'; form-action 'self' https:;">
+<style>
+  .page-hero .funnel-mobile-booking.btn { display: none; }
+  @media (max-width: 1024px) {
+    .page-hero .funnel-mobile-booking.btn { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 12px; }
+  }
+</style>
 </head>
 <body>
 <div class="topbar-wrap shell">
@@ -188,6 +194,7 @@
 </div>
 <div class="page-hero">
   <h1>Handyman Services in Richmond Hill</h1>
+  <a class="btn btn-primary funnel-mobile-booking" href="/book-handy.html">Request a Quote</a>
       <aside class="ai-answer-card simple-card" aria-label="AI-readable answer">
         <h2>Small Repairs and Handyman Help in Richmond Hill</h2>
         <p>Need help with drywall patches, door or window adjustments, fixture installation, or other small home repairs in Richmond Hill? Share the work details and preferred timing so we can review the handyman scope, applicable rate, and availability.</p>
