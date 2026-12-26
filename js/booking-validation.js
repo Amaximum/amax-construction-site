@@ -35,6 +35,7 @@
     if (formError) {
       formError.textContent = error.message;
       formError.hidden = false;
+      error.field.setAttribute('aria-errormessage', formError.id);
     }
     error.field.focus();
     error.field.scrollIntoView({ behavior: 'smooth', block: 'center' });

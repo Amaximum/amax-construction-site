@@ -46,6 +46,7 @@ var topbarRight = menuBtn.parentNode;
 if (topbarRight.querySelector('.mobile-topbar-actions')) return;
 var wrap = document.createElement('div');
 wrap.className = 'mobile-topbar-actions';
+wrap.setAttribute('role', 'group');
 wrap.setAttribute('aria-label', 'Quick contact actions');
 wrap.appendChild(createMobileTopbarAction('tel:+14165793576', 'mobile-topbar-action-call', 'Call aMaximum Construction'));
 wrap.appendChild(
@@ -58,13 +59,13 @@ if (!document.querySelector('.topbar .logo')) return;
 if (document.querySelector('script[src*="/js/amx-weather-card.js"]')) return;
 function loadScript() {
 var script = document.createElement('script');
-script.src = '/js/amx-weather-card.js?v=20261224panel1';
+script.src = '/js/amx-weather-card.js?v=20261226a11y1';
 script.defer = true;
 document.head.appendChild(script);
 }
 var stylesheet = document.createElement('link');
 stylesheet.rel = 'stylesheet';
-stylesheet.href = '/css/amx-weather-card.css?v=20261224panel1';
+stylesheet.href = '/css/amx-weather-card.css?v=20261226a11y1';
 stylesheet.onload = loadScript;
 document.head.appendChild(stylesheet);
 }
@@ -111,9 +112,21 @@ menuBtn.setAttribute('title', label);
 }
 menuBtn.setAttribute('aria-controls', siteNav.id);
 syncMenuButton();
-menuBtn.addEventListener('click', function () {
+menuBtn.addEventListener('click', function (event) {
 siteNav.classList.toggle('open');
 syncMenuButton();
+if (event.detail === 0 && siteNav.classList.contains('open')) {
+var firstLink = siteNav.querySelector('a[href]');
+if (firstLink) firstLink.focus({ preventScroll: true });
+}
+});
+document.addEventListener('keydown', function (event) {
+if (event.key !== 'Escape' || !siteNav.classList.contains('open')) return;
+closeMenu();
+menuBtn.focus({ preventScroll: true });
+});
+document.addEventListener('focusin', function (event) {
+if (siteNav.classList.contains('open') && !isInNavOrButton(event.target)) closeMenu();
 });
 function closeMenu() {
 siteNav.classList.remove('open');
@@ -847,6 +860,7 @@ var slides = track.querySelectorAll('.carousel-slide');
 if (!slides || !slides.length) return;
 var prevBtn = root.querySelector('[data-carousel-prev]');
 var nextBtn = root.querySelector('[data-carousel-next]');
+if (prevBtn) prevBtn.setAttribute('aria-label', 'Prev image');
 var dotsWrap = root.querySelector('[data-carousel-dots]');
 var total = slides.length;
 var index = 0;
@@ -854,6 +868,7 @@ var timer = null;
 function setIndex(next) {
 index = clamp(next, 0, total - 1);
 track.style.transform = 'translateX(' + String(index * -100) + '%)';
+for (var j = 0; j < total; j++) slides[j].inert = j !== index;
 if (dotsWrap) {
 var dots = dotsWrap.querySelectorAll('button.carousel-dot');
 for (var i = 0; i < dots.length; i++) {
@@ -863,6 +878,7 @@ dots[i].setAttribute('aria-current', i === index ? 'true' : 'false');
 }
 function buildDots() {
 if (!dotsWrap) return;
+if (dotsWrap.hasAttribute('aria-label')) dotsWrap.setAttribute('role', 'group');
 if (dotsWrap.getAttribute('data-carousel-dots-built') === '1') return;
 dotsWrap.setAttribute('data-carousel-dots-built', '1');
 for (var i = 0; i < total; i++) {
@@ -892,10 +908,26 @@ if (!timer) return;
 window.clearInterval(timer);
 timer = null;
 }
-function start() {
-if (prefersReducedMotion) return;
+var paused = prefersReducedMotion;
+var visible = !('IntersectionObserver' in window);
+function start(explicit) {
+if (!visible || paused || (explicit !== true && root.matches(':focus-within, :hover'))) return;
 if (timer) return;
 timer = window.setInterval(next, 5200);
+}
+if (nextBtn && total > 1 && !prefersReducedMotion) {
+var rotation = document.createElement('button');
+rotation.type = 'button';
+rotation.className = 'carousel-btn';
+rotation.textContent = 'Pause';
+rotation.setAttribute('aria-label', 'Pause slideshow');
+rotation.addEventListener('click', function () {
+paused = !paused;
+rotation.textContent = paused ? 'Play' : 'Pause';
+rotation.setAttribute('aria-label', rotation.textContent + ' slideshow');
+if (paused) stop(); else start(true);
+});
+nextBtn.insertAdjacentElement('afterend', rotation);
 }
 if (prevBtn) {
 prevBtn.addEventListener('click', function () {
@@ -914,14 +946,24 @@ start();
 root.addEventListener('mouseenter', stop);
 root.addEventListener('mouseleave', start);
 root.addEventListener('focusin', stop);
-root.addEventListener('focusout', start);
+root.addEventListener('focusout', function () { window.setTimeout(start, 0); });
+root.addEventListener('keydown', function (event) {
+if (!event.target.matches('.carousel-dot') || !dotsWrap) return;
+if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+event.preventDefault();
+var buttons = dotsWrap.querySelectorAll('.carousel-dot');
+var focused = Array.prototype.indexOf.call(buttons, event.target);
+setIndex((focused + (event.key === 'ArrowLeft' ? -1 : 1) + total) % total);
+buttons[index].focus({ preventScroll: true });
+});
 buildDots();
 setIndex(0);
 // Autoplay only once visible; otherwise every slide image downloads on load.
 if ('IntersectionObserver' in window) {
 var visibilityObserver = new IntersectionObserver(function (entries) {
 for (var e = 0; e < entries.length; e++) {
-if (entries[e].isIntersecting) start(); else stop();
+visible = entries[e].isIntersecting;
+if (visible) start(); else stop();
 }
 }, { rootMargin: '100px' });
 visibilityObserver.observe(root);

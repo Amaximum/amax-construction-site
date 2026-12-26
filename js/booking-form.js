@@ -15,6 +15,20 @@
   function enhance(form) {
     if (!form || form.dataset.bookingEnhanced === '1') return;
     form.dataset.bookingEnhanced = '1';
+    var service = form.querySelector('#serviceType');
+    if (service && !service.value && location.pathname === '/book-handy.html' && document.referrer) {
+      var source = new URL(document.referrer);
+      if (source.origin === location.origin) {
+        var services = {
+          '/handyman-furniture-assembly/': 'Furniture Assembly',
+          '/handyman-drywall-repair/': 'Drywall Repair'
+        };
+        var suggested = services[source.pathname];
+        if (suggested && Array.from(service.options).some(function (option) { return option.value === suggested; })) {
+          service.value = suggested;
+        }
+      }
+    }
     var fileInput = form.querySelector('input[type="file"]');
     var submitButton = form.querySelector('button[type="submit"],input[type="submit"]');
     var formError = form.querySelector('#formError');
@@ -68,11 +82,20 @@
     }
     function clearValidation() {
       if (formError) formError.hidden = true;
-      form.querySelectorAll('.is-invalid').forEach(function (field) { field.classList.remove('is-invalid'); field.removeAttribute('aria-invalid'); });
+      form.querySelectorAll('.is-invalid').forEach(function (field) {
+        field.classList.remove('is-invalid');
+        field.removeAttribute('aria-invalid');
+        field.removeAttribute('aria-errormessage');
+      });
     }
     function fail(field, message) {
-      if (field) { field.classList.add('is-invalid'); field.setAttribute('aria-invalid', 'true'); field.focus(); }
       setText(formError, message);
+      if (field) {
+        field.classList.add('is-invalid');
+        field.setAttribute('aria-invalid', 'true');
+        field.setAttribute('aria-errormessage', formError.id);
+        field.focus();
+      }
       return false;
     }
     function validate() {
@@ -142,6 +165,8 @@
         setTimeout(goToThankYou, 1500);
       } catch (error) {
         setText(formError, error instanceof Error ? error.message : 'Could not send. Please try again.');
+        formError.tabIndex = -1;
+        formError.focus();
         if (submitButton) { submitButton.disabled = false; submitButton.removeAttribute('aria-busy'); submitButton.textContent = submitButton.dataset.originalText || 'Send Booking Request'; }
         form.dataset.submitting = '';
       }

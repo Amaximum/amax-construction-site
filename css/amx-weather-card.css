@@ -508,7 +508,7 @@
 
 .amx-w-footer {
   max-width: 1180px;
-  margin: 12px auto 0;
+  margin: 0 auto;
   padding: 0 16px 14px;
   color: inherit;
   font-size: 12.5px;
@@ -516,15 +516,10 @@
   text-align: center;
 }
 
-.amx-w-footer p {
-  margin: 2px 0;
-  text-align: center;
-}
-
-.amx-w-footer a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.amx-w-footer .amx-w-motion {
+  margin: 0;
+  min-height: 32px;
+  font-size: 14px;
 }
 
 .amx-w-motion {
@@ -538,7 +533,6 @@
   cursor: pointer;
 }
 
-.amx-w-footer a:focus-visible,
 .amx-w-motion:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;

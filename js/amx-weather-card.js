@@ -782,7 +782,7 @@
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', 'Local weather for ' + location.name);
     button.type = 'button';
-    button.setAttribute('aria-label', 'Loading weather for ' + location.name);
+    button.setAttribute('aria-label', '-- Loading weather for ' + location.name);
     badge.setAttribute('aria-hidden', 'true');
     orbiter.appendChild(icon);
     badge.appendChild(ring);
@@ -1346,7 +1346,7 @@
     ui.box.setAttribute('data-tone', frame.tone || 'normal');
     var activeAlert = STATE.data && STATE.data.alertDetails && STATE.data.alertDetails[0];
     if (activeAlert) ui.box.setAttribute('data-alert', activeAlert.type); else { ui.box.removeAttribute('data-alert'); if (!ui.pop.hidden) hideAlertPopup(false); }
-    ui.button.setAttribute('aria-label', frame.label + (STATE.frames.length > 1 ? '. Press to show the next detail.' : ''));
+    ui.button.setAttribute('aria-label', frame.main + ' ' + frame.cap + '. ' + frame.label + (STATE.frames.length > 1 ? '. Press to show the next detail.' : ''));
     ui.button.title = frame.label;
     if (animate && motionAllowed()) {
       ui.button.classList.remove('amx-w-swap');
@@ -1409,12 +1409,10 @@
 
   function buildMotionFooter() {
     var wrap = el('div', 'amx-w-footer');
-    var line = el('p', 'amx-w-credit', 'Seasonal decorations are for fun only. ');
     var button = el('button', 'amx-w-motion', 'Pause decorations');
     button.type = 'button';
     button.setAttribute('aria-pressed', 'false');
-    line.appendChild(button);
-    wrap.appendChild(line);
+    wrap.appendChild(button);
     var host = document.querySelector('.site-footer') || document.querySelector('footer');
     if (!host) { host = el('footer', 'site-footer'); document.body.appendChild(host); }
     host.appendChild(wrap);
@@ -1444,13 +1442,11 @@
     applyMotion(storedMotionOff());
     document.documentElement.setAttribute('data-amx-season', theme.season);
     document.documentElement.setAttribute('data-amx-holiday', theme.holiday || 'none');
-    footer.button.textContent = document.documentElement.getAttribute('data-amx-motion') === 'off' ? 'Resume decorations' : 'Pause decorations';
     renderHeroDecor();
 
     footer.button.addEventListener('click', function () {
       var off = document.documentElement.getAttribute('data-amx-motion') !== 'off';
       applyMotion(off);
-      footer.button.textContent = off ? 'Resume decorations' : 'Pause decorations';
     });
     watchLayout();
     setInterval(function () {
@@ -1466,9 +1462,9 @@
 
   function init() {
     if (STATE || !global.document) return;
+    if (document.querySelector('.amx-w')) return;
     var robots = document.querySelector('meta[name="robots"]');
     if (robots && /\bnoindex\b/i.test(robots.getAttribute('content') || '')) { initDecorOnly(); return; }
-    if (document.querySelector('.amx-w')) return;
 
     var location = resolveLocation(global.location.pathname);
     var topic = detectTopic(global.location.pathname);
