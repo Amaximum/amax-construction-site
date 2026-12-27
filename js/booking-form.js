@@ -29,6 +29,24 @@
         }
       }
     }
+    function focusOnOpen() {
+      var entry = performance.getEntriesByType('navigation')[0];
+      if (!entry || entry.type !== 'navigate' || !navigator.userActivation ||
+          !navigator.userActivation.hasBeenActive || !document.referrer ||
+          new URL(document.referrer).origin !== location.origin || location.hash ||
+          document.visibilityState !== 'visible' || document.activeElement !== document.body ||
+          document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')) return;
+      var fields = form.querySelectorAll('input, select, textarea');
+      for (var i = 0; i < fields.length; i++) {
+        var field = fields[i];
+        if (field.tabIndex < 0 || field.readOnly || field.matches(':disabled') ||
+            field.closest('[hidden], [inert], [aria-hidden="true"]') ||
+            !field.getClientRects().length || getComputedStyle(field).visibility !== 'visible') continue;
+        field.focus();
+        break;
+      }
+    }
+    focusOnOpen();
     var fileInput = form.querySelector('input[type="file"]');
     var submitButton = form.querySelector('button[type="submit"],input[type="submit"]');
     var formError = form.querySelector('#formError');
@@ -155,20 +173,38 @@
         var response = await fetch(form.getAttribute('action'), { method: 'POST', headers: { 'Accept': 'application/json' }, body: formData });
         var result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Could not send. Please try again.');
-        var next = form.querySelector('input[name="_next"]');
-        var target = next && next.value ? next.value : '/thank-you-page/';
-        var navigated = false;
-        function goToThankYou() { if (navigated) return; navigated = true; window.location.assign(target); }
-        // Confirmed server success only; tag managers can wait for this event before navigation.
-        window.dataLayer = window.dataLayer || [];
-        window.dataLayer.push({ event: 'booking_form_success', form_id: form.id || 'bookingForm', service_type: (form.querySelector('#serviceType') || {}).value || '', eventCallback: goToThankYou, eventTimeout: 1500 });
-        setTimeout(goToThankYou, 1500);
       } catch (error) {
         setText(formError, error instanceof Error ? error.message : 'Could not send. Please try again.');
         formError.tabIndex = -1;
         formError.focus();
         if (submitButton) { submitButton.disabled = false; submitButton.removeAttribute('aria-busy'); submitButton.textContent = submitButton.dataset.originalText || 'Send Booking Request'; }
         form.dataset.submitting = '';
+        return;
+      }
+
+      // An accepted booking must never become retryable because a tag failed.
+      var next = form.querySelector('input[name="_next"]');
+      var target = next && next.value ? next.value : '/thank-you-page/';
+      var navigated = false;
+      function goToThankYou() {
+        if (navigated) return;
+        navigated = true;
+        window.location.assign(target);
+      }
+      setTimeout(goToThankYou, 1500);
+      try {
+        window.dataLayer = window.dataLayer || [];
+        var serviceType = form.querySelector('select#serviceType');
+        window.dataLayer.push({
+          event: 'booking_form_success',
+          form_id: form.id,
+          service_type: serviceType ? serviceType.value : '',
+          eventCallback: goToThankYou,
+          eventTimeout: 1500
+        });
+      } catch (trackingError) {
+        console.error('Booking accepted; tracking unavailable.');
+        goToThankYou();
       }
     }, true);
   }
