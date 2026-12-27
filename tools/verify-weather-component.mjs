@@ -191,10 +191,14 @@ const feature = {
 };
 const parsed = api.parseFeature(feature, new Date('2026-12-22T04:00:00Z'));
 equal(parsed.current.kind, 'snow', 'Snow condition kind');
+equal(parsed.wind, 30, 'Weather Info retains the measured wind in km/h');
+const calm = api.parseFeature({ properties: { currentConditions: { temperature: { value: 0 }, wind: { speed: { value: 0 } } } } });
+equal(calm.wind, 0, 'Calm conditions are not missing wind data');
 check(parsed.current.feels !== null && parsed.current.feels < -18, 'Feels-like is computed from measured wind and temperature');
 equal(parsed.hourly.length, 24, 'Hourly rows parsed');
 const noSky = api.parseFeature({ properties: { currentConditions: { temperature: { value: v(1) } }, hourlyForecastGroup: { hourlyForecasts: [{ timestamp: '2026-12-22T05:00:00Z', temperature: { value: v(1) }, condition: v('Cloudy'), iconCode: { value: 10 } }] } } }, new Date('2026-12-22T04:00:00Z'));
 check(noSky.current.fromForecast && noSky.current.kind === 'cloudy', 'A missing current sky condition falls back to the nearest forecast hour and is flagged');
+equal(noSky.wind, null, 'Missing wind is not reported as calm');
 equal(parsed.hourly[0].night, true, 'ECCC night icon code 32 is night');
 equal(parsed.alerts.join('|'), 'Snowfall Warning', 'Only the active warning is kept; expired and ended ones are dropped');
 equal(parsed.alertDetails[0].type, 'warning', 'Warning type parsed');

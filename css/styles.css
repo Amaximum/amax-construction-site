@@ -116,6 +116,7 @@ details > summary { min-height: 24px; }
 
 /* Freeze only the moving form container; decorative layers remain animated. */
 .island:has(#bookingForm) { animation-play-state: paused; }
+#bookingForm .form-row { row-gap: 20px; }
 #bookingForm :is(input, textarea, select) {
   transition-property: border-color, box-shadow, background-color;
 }

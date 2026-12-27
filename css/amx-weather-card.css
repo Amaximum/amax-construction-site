@@ -361,13 +361,6 @@
   font-size: 12px;
 }
 
-.amx-w-pop-link {
-  margin-top: 6px;
-  color: #0b57d0;
-  font-weight: 700;
-  text-decoration: underline;
-}
-
 .amx-w-pop-close {
   position: absolute;
   top: 4px;
@@ -386,13 +379,12 @@
 
 .amx-w-pop-close:hover { background: #eef2f8; }
 
-.amx-w-pop-link:focus-visible,
 .amx-w-pop-close:focus-visible {
   outline: 3px solid var(--amx-alert, #f9a825);
   outline-offset: 2px;
 }
 
-/* ---------- Weather settings ---------- */
+/* ---------- Weather info ---------- */
 
 .amx-w-controls {
   position: relative;
@@ -415,6 +407,9 @@
   display: grid;
   gap: 10px;
   width: min(270px, calc(100vw - 16px));
+  max-height: calc(100dvh - 110px);
+  overflow: auto;
+  overflow-wrap: anywhere;
   padding: 12px 14px;
   color: var(--text, #121826);
   background: var(--surface, #fff);
@@ -435,9 +430,9 @@
   font-weight: 800;
 }
 
-.amx-w-settings a {
-  color: #0b57d0;
-  text-decoration: underline;
+.amx-w-info {
+  white-space: pre-line;
+  text-align: left;
 }
 
 .amx-w-settings .amx-w-motion,
@@ -453,7 +448,7 @@
 }
 
 .amx-w-settings-toggle:focus-visible,
-.amx-w-settings :where(a, button):focus-visible {
+.amx-w-settings :where(strong, button):focus-visible {
   outline: 2px solid var(--amx-w-accent);
   outline-offset: 2px;
 }

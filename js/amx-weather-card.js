@@ -8,7 +8,7 @@
 
   var TZ = 'America/Toronto';
   var API_URL = 'https://api.weather.gc.ca/collections/citypageweather-realtime/items';
-  var CACHE_PREFIX = 'amx-weather-v4:';
+  var CACHE_PREFIX = 'amx-weather-v5:';
   var MOTION_KEY = 'amx-weather-motion';
   var CACHE_FRESH_MS = 20 * 60 * 1000;
   var CACHE_STALE_MAX_MS = 6 * 60 * 60 * 1000;
@@ -351,6 +351,7 @@
     var condition = en(cc.condition);
     var code = num(cc.iconCode && cc.iconCode.value);
     var wind = num(cc.wind && cc.wind.speed && cc.wind.speed.value);
+    out.wind = wind !== null && wind >= 0 ? wind : null;
     var dew = num(cc.dewpoint && cc.dewpoint.value);
 
     out.station = en(cc.station && cc.station.value);
@@ -358,7 +359,7 @@
     out.sourceUrl = trustedWeatherUrl(props.url) || 'https://weather.gc.ca/';
 
     if (temp !== null) {
-      var feels = computeFeelsLike(temp, wind, dew);
+      var feels = computeFeelsLike(temp, out.wind, dew);
       out.current = {
         temp: temp,
         condition: condition,
@@ -803,17 +804,13 @@
     var popLabel = el('span', 'amx-w-pop-label');
     var popText = el('p', 'amx-w-pop-text');
     var popWhen = el('p', 'amx-w-pop-when');
-    var popLink = el('a', 'amx-w-pop-link', 'Official details');
     var popClose = el('button', 'amx-w-pop-close', '\u00D7');
     pop.hidden = true;
     pop.setAttribute('role', 'status');
     pop.setAttribute('aria-live', 'polite');
     popClose.type = 'button';
     popClose.setAttribute('aria-label', 'Close weather alert');
-    popLink.target = '_blank';
-    popLink.rel = 'noopener noreferrer';
-    popLink.hidden = true;
-    [popClose, popLabel, popTitle, popText, popWhen, popLink].forEach(function (node) { pop.appendChild(node); });
+    [popClose, popLabel, popTitle, popText, popWhen].forEach(function (node) { pop.appendChild(node); });
     box.appendChild(pop);
     box.appendChild(settings.panel);
     slot.appendChild(box);
@@ -828,14 +825,15 @@
       hero.insertBefore(slot, hero.firstChild);
     }
     return { slot: slot, box: box, button: button, icon: icon, emblem: emblem, main: main, cap: cap, settings: settings,
-      pop: pop, popTitle: popTitle, popLabel: popLabel, popText: popText, popWhen: popWhen, popLink: popLink, popClose: popClose };
+      pop: pop, popTitle: popTitle, popLabel: popLabel, popText: popText, popWhen: popWhen, popClose: popClose };
   }
 
   function buildWeatherSettings() {
     var panel = el('div', 'amx-w-settings');
-    var heading = el('strong', 'amx-w-settings-heading', 'Weather settings');
+    var heading = el('strong', 'amx-w-settings-heading', 'Weather Info');
     var toggle = el('button', 'amx-w-settings-toggle');
-    var link = el('a', '', 'Data Source: Environment and Climate Change Canada');
+    var info = el('div', 'amx-w-info');
+    var source = el('span', '', 'Data Source: Environment and Climate Change Canada');
     var motion = el('button', 'amx-w-motion', 'Pause weather animations');
     var close = el('button', 'amx-w-settings-close', 'Close');
 
@@ -845,19 +843,50 @@
     panel.setAttribute('role', 'region');
     panel.setAttribute('aria-labelledby', heading.id);
     toggle.type = 'button';
-    toggle.title = 'Weather settings';
+    toggle.title = heading.textContent;
     toggle.setAttribute('aria-label', toggle.title);
     toggle.setAttribute('aria-controls', panel.id);
     toggle.setAttribute('aria-expanded', 'false');
-    link.href = 'https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.setAttribute('data-weather-source', '');
+    source.setAttribute('data-weather-source', '');
+    info.id = 'amx-w-info';
+    info.setAttribute('role', 'status');
+    heading.tabIndex = -1;
+    heading.setAttribute('aria-describedby', info.id);
     motion.type = 'button';
     motion.setAttribute('aria-pressed', 'false');
     close.type = 'button';
-    [heading, motion, link, close].forEach(function (node) { panel.appendChild(node); });
-    return { panel: panel, toggle: toggle, motion: motion, close: close };
+    [heading, info, source, motion, close].forEach(function (node) { panel.appendChild(node); });
+    return { panel: panel, toggle: toggle, heading: heading, info: info, motion: motion, close: close };
+  }
+
+  function activeAlerts(now) {
+    if (!STATE.data || !Array.isArray(STATE.data.alertDetails) || STATE.stale || now - STATE.savedAt >= CACHE_FRESH_MS) return [];
+    return STATE.data.alertDetails.filter(function (item) {
+      return (!item.expires || item.expires > now) && (!item.issued || item.issued <= now);
+    });
+  }
+
+  function updateWeatherInfo() {
+    var settings = STATE.ui.settings;
+    if (settings.panel.hidden) return;
+    var now = Date.now();
+    var data = STATE.data;
+    var lines = [STATE.location.name];
+    if (!data || now - STATE.savedAt >= CACHE_STALE_MAX_MS) {
+      lines.push(!data && !STATE.failed ? 'Loading weather...' : 'Weather unavailable.');
+    } else {
+      var current = data.current;
+      if (STATE.stale || now - STATE.savedAt >= CACHE_FRESH_MS) lines.push('Cached data. Alerts unavailable.');
+      if (current) {
+        lines.push('Temperature: ' + formatTemp(current.temp));
+        if (current.feels !== null) lines.push('Feels Like: ' + formatTemp(current.feels));
+      }
+      if (typeof data.wind === 'number') lines.push('Wind: ' + data.wind + ' km/h');
+      if (!current && data.wind == null) lines.push('Current conditions unavailable.');
+      activeAlerts(now).forEach(function (alert) { lines.push(alert.title); });
+    }
+    var text = lines.join('\n');
+    if (settings.info.textContent !== text) settings.info.textContent = text;
   }
 
   function initWeatherSettings(ui) {
@@ -879,9 +908,11 @@
     settings.toggle.addEventListener('click', function () {
       if (!settings.panel.hidden) { dismiss(true); return; }
       settings.panel.hidden = false;
+      hideAlertPopup(false);
+      updateWeatherInfo();
       settings.toggle.setAttribute('aria-expanded', 'true');
       positionWeatherPanel(ui.slot, settings.panel);
-      settings.motion.focus({ preventScroll: true });
+      settings.heading.focus({ preventScroll: true });
       document.addEventListener('click', onOutside);
       document.addEventListener('focusin', onOutside);
       document.addEventListener('keydown', onKey);
@@ -1318,8 +1349,6 @@
     ui.popText.textContent = copy.text;
     ui.popWhen.textContent = copy.when;
     ui.popWhen.hidden = !copy.when;
-    ui.popLink.hidden = !copy.url;
-    if (copy.url) ui.popLink.href = copy.url;
     STATE.popSignature = signature;
     STATE.popAt = now;
     ui.pop.hidden = false;
@@ -1344,7 +1373,8 @@
     ui.cap.textContent = frame.cap;
     ui.cap.setAttribute('data-long', frame.cap.length > 14 ? 'true' : 'false');
     ui.box.setAttribute('data-tone', frame.tone || 'normal');
-    var activeAlert = STATE.data && STATE.data.alertDetails && STATE.data.alertDetails[0];
+    var activeAlert = activeAlerts(Date.now())[0];
+    updateWeatherInfo();
     if (activeAlert) ui.box.setAttribute('data-alert', activeAlert.type); else { ui.box.removeAttribute('data-alert'); if (!ui.pop.hidden) hideAlertPopup(false); }
     ui.button.setAttribute('aria-label', frame.main + ' ' + frame.cap + '. ' + frame.label + (STATE.frames.length > 1 ? '. Press to show the next detail.' : ''));
     ui.button.title = frame.label;
@@ -1353,14 +1383,18 @@
       void ui.button.offsetWidth;
       ui.button.classList.add('amx-w-swap');
     }
-    if (animate && frame.key === 'alert' && frame.alert) showAlertPopup(frame.alert, STATE.manualStep);
+    if (animate && frame.alert && frame.alert === activeAlert && ui.settings.panel.hidden) showAlertPopup(frame.alert, STATE.manualStep);
     STATE.manualStep = false;
   }
 
   function refreshFrames(keepKey) {
     var now = new Date();
     var previous = STATE.frames[STATE.index % STATE.frames.length];
-    STATE.frames = buildFrames(now, STATE.location, STATE.data, STATE.theme, !STATE.data && !STATE.failed);
+    var alerts = activeAlerts(now.getTime());
+    var data = STATE.data && Object.assign({}, STATE.data, {
+      alertDetails: alerts, alerts: alerts.map(function (alert) { return alert.title; })
+    });
+    STATE.frames = buildFrames(now, STATE.location, data, STATE.theme, !STATE.data && !STATE.failed);
     var key = keepKey && previous ? previous.key : '';
     var at = -1;
     STATE.frames.forEach(function (frame, index) { if (frame.key === key) at = index; });
