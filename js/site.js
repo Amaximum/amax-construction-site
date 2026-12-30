@@ -59,13 +59,13 @@ if (!document.querySelector('.topbar .logo')) return;
 if (document.querySelector('script[src*="/js/amx-weather-card.js"]')) return;
 function loadScript() {
 var script = document.createElement('script');
-script.src = '/js/amx-weather-card.js?v=20261226info1';
+script.src = '/js/amx-weather-card.js?v=20261228ux1';
 script.defer = true;
 document.head.appendChild(script);
 }
 var stylesheet = document.createElement('link');
 stylesheet.rel = 'stylesheet';
-stylesheet.href = '/css/amx-weather-card.css?v=20261226info1';
+stylesheet.href = '/css/amx-weather-card.css?v=20261228ux1';
 stylesheet.onload = loadScript;
 document.head.appendChild(stylesheet);
 }

@@ -312,6 +312,93 @@
     };
   }
 
+  /* ---------- Weather Info: only real observations, the next forecast hours and official alerts ---------- */
+
+  var STRONG_WIND_KPH = 40;
+  var VERY_COLD_C = -20;
+  var VERY_HOT_C = 35;
+  var WATCH_AHEAD_MS = 12 * 3600000;
+  var HAZARD_PATTERNS = [
+    { id: 'ice', re: /freezing (rain|drizzle)|ice storm|ice accretion/ },
+    { id: 'snow', re: /snow|blizzard|flurr|ice pellets|sleet|winter storm|squall/ },
+    { id: 'cold', re: /cold|wind chill|frost/ },
+    { id: 'wind', re: /wind/ },
+    { id: 'heat', re: /heat|humidex/ }
+  ];
+
+  function hazardFromText(text) {
+    var t = String(text || '').toLowerCase();
+    for (var i = 0; i < HAZARD_PATTERNS.length; i++) {
+      if (HAZARD_PATTERNS[i].re.test(t)) return HAZARD_PATTERNS[i].id;
+    }
+    return '';
+  }
+
+  /* Official alerts keep their ECCC wording; observed and forecast notes are added only when the data shows them. */
+  function weatherWatch(data, alerts, now) {
+    var items = [];
+    var hazards = [];
+    function add(hazard, text, extra) {
+      var item = { hazard: hazard, text: text, official: false };
+      if (extra) for (var key in extra) item[key] = extra[key];
+      items.push(item);
+      if (hazard && hazards.indexOf(hazard) === -1) hazards.push(hazard);
+    }
+    (alerts || []).forEach(function (alert) {
+      add(hazardFromText(alert.title), sentenceCase(alert.title), {
+        official: true, type: alert.type, until: alert.expires || 0, url: alert.url || ''
+      });
+    });
+    if (!data) return { items: items, hazards: hazards };
+    var current = data.current;
+    var wanted = now.getTime();
+    var condition = current ? String(current.condition || '') : '';
+    var nowHazard = hazardFromText(condition);
+    if ((nowHazard === 'ice' || nowHazard === 'snow') && hazards.indexOf(nowHazard) === -1) {
+      add(nowHazard, 'Now: ' + condition);
+    }
+    (data.hourly || []).some(function (hour) {
+      if (hour.t <= wanted || hour.t > wanted + WATCH_AHEAD_MS) return false;
+      var hourHazard = hazardFromText(hour.condition);
+      if ((hourHazard === 'ice' || hourHazard === 'snow') && hazards.indexOf(hourHazard) === -1) {
+        add(hourHazard, (hourHazard === 'ice' ? 'Freezing rain' : 'Snow') + ' in the next 12 hours');
+      }
+      return hazards.indexOf('ice') !== -1 && hazards.indexOf('snow') !== -1;
+    });
+    if (typeof data.wind === 'number' && data.wind >= STRONG_WIND_KPH && hazards.indexOf('wind') === -1) {
+      add('wind', 'Strong wind: ' + data.wind + ' km/h');
+    }
+    if (current) {
+      var felt = current.feels !== null ? current.feels : current.temp;
+      var prefix = current.feels !== null ? 'feels like ' : '';
+      if (felt <= VERY_COLD_C && hazards.indexOf('cold') === -1) add('cold', 'Very cold: ' + prefix + formatTemp(felt));
+      if (felt >= VERY_HOT_C && hazards.indexOf('heat') === -1) add('heat', 'Very hot: ' + prefix + formatTemp(felt));
+    }
+    return { items: items, hazards: hazards };
+  }
+
+  var HAZARD_TIPS = {
+    ice: { text: 'Ice adds weight to fences, canopies and railings. Check them once it ends. ', label: 'Handyman services', href: '/handyman-services/' },
+    snow: { text: 'Keep steps, decks and railings clear and check them for ice. ', label: 'Deck railings', href: '/deck-railings/' },
+    wind: { text: 'Secure loose outdoor items and check fences and canopies afterwards. ', label: 'Fence installation', href: '/fence-installation/' },
+    cold: { text: 'Keep exposed pipes warm and check basement walls for drafts. ', label: 'Plumbing', href: '/handyman-plumbing-services/' },
+    heat: { text: 'Shade and ventilation help keep outdoor spaces and rooms cooler. ', label: 'Canopy & Awnings', href: '/canopy/' }
+  };
+  var SEASON_MAINTENANCE = {
+    winter: { text: 'Winter check: keep steps and decks clear and watch for drafts. ', label: 'Handyman services', href: '/handyman-services/' },
+    spring: { text: 'Spring check: look over decks, fences and railings for winter wear. ', label: 'Deck builder', href: '/deck-builder/' },
+    summer: { text: 'Summer check: refresh outdoor spaces and look over decks and fences. ', label: 'Landscaping', href: '/landscaping-services/' },
+    autumn: { text: 'Autumn check: clear drains, check railings and seal gaps before the cold. ', label: 'Handyman services', href: '/handyman-services/' }
+  };
+
+  /* The tip follows the strongest real condition; with none, it is the plain seasonal maintenance note. */
+  function maintenanceTip(hazards, theme) {
+    for (var i = 0; i < HAZARD_PATTERNS.length; i++) {
+      if (hazards && hazards.indexOf(HAZARD_PATTERNS[i].id) !== -1) return HAZARD_TIPS[HAZARD_PATTERNS[i].id];
+    }
+    return SEASON_MAINTENANCE[theme && theme.season] || SEASON_MAINTENANCE.winter;
+  }
+
   function kindFromText(text) {
     var t = String(text || '').toLowerCase();
     if (/thunder|storm|lightning/.test(t)) return 'thunder';
@@ -828,12 +915,19 @@
       pop: pop, popTitle: popTitle, popLabel: popLabel, popText: popText, popWhen: popWhen, popClose: popClose };
   }
 
+  var LICENCE_URL = 'https://eccc-msc.github.io/open-data/en/licence/';
+
   function buildWeatherSettings() {
     var panel = el('div', 'amx-w-settings');
     var heading = el('strong', 'amx-w-settings-heading', 'Weather Info');
     var toggle = el('button', 'amx-w-settings-toggle');
     var info = el('div', 'amx-w-info');
-    var source = el('span', '', 'Data Source: Environment and Climate Change Canada');
+    var watch = el('ul', 'amx-w-watch');
+    var tip = el('p', 'amx-w-tip');
+    var foot = el('div', 'amx-w-foot');
+    var source = el('span', 'amx-w-source', 'Data Source: Environment and Climate Change Canada \u00B7 ');
+    var licence = el('a', '', 'Licence');
+    /* Kept for keyboard and screen-reader users: it is shown only while it has keyboard focus. */
     var motion = el('button', 'amx-w-motion', 'Pause weather animations');
     var close = el('button', 'amx-w-settings-close', 'Close');
 
@@ -848,15 +942,23 @@
     toggle.setAttribute('aria-controls', panel.id);
     toggle.setAttribute('aria-expanded', 'false');
     source.setAttribute('data-weather-source', '');
+    licence.href = LICENCE_URL;
+    licence.target = '_blank';
+    licence.rel = 'noopener noreferrer';
+    source.appendChild(licence);
     info.id = 'amx-w-info';
     info.setAttribute('role', 'status');
+    watch.hidden = true;
+    watch.setAttribute('aria-label', 'Weather alerts and conditions');
     heading.tabIndex = -1;
     heading.setAttribute('aria-describedby', info.id);
     motion.type = 'button';
     motion.setAttribute('aria-pressed', 'false');
     close.type = 'button';
-    [heading, info, source, motion, close].forEach(function (node) { panel.appendChild(node); });
-    return { panel: panel, toggle: toggle, heading: heading, info: info, motion: motion, close: close };
+    foot.appendChild(close);
+    foot.appendChild(source);
+    [heading, info, watch, tip, motion, foot].forEach(function (node) { panel.appendChild(node); });
+    return { panel: panel, toggle: toggle, heading: heading, info: info, watch: watch, tip: tip, motion: motion, close: close, shown: '' };
   }
 
   function activeAlerts(now) {
@@ -866,27 +968,60 @@
     });
   }
 
+  function linkNode(label, href, external) {
+    var link = el('a', '', label);
+    link.href = href;
+    if (external) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+    return link;
+  }
+
+  /* Rebuilt only when its content changes, so a link keeps keyboard focus while the badge rotates. */
+  function renderWatch(settings, watchInfo, tip, signature) {
+    if (settings.shown === signature) return;
+    settings.shown = signature;
+    settings.watch.textContent = '';
+    watchInfo.items.forEach(function (item) {
+      var row = el('li', item.official ? 'amx-w-watch-alert' : '');
+      row.setAttribute('data-hazard', item.hazard || 'other');
+      if (item.official) row.appendChild(el('strong', '', (ALERT_LABELS[item.type] || 'Alert') + ': '));
+      row.appendChild(document.createTextNode(item.text));
+      if (item.official && item.until) row.appendChild(document.createTextNode(' \u00B7 Until ' + formatDayTime(new Date(item.until))));
+      if (item.official && item.url) {
+        row.appendChild(document.createTextNode(' \u00B7 '));
+        row.appendChild(linkNode('Details', item.url, true));
+      }
+      settings.watch.appendChild(row);
+    });
+    settings.watch.hidden = !watchInfo.items.length;
+    settings.tip.textContent = '';
+    settings.tip.appendChild(document.createTextNode(tip.text));
+    settings.tip.appendChild(linkNode(tip.label, tip.href, false));
+  }
+
   function updateWeatherInfo() {
     var settings = STATE.ui.settings;
     if (settings.panel.hidden) return;
     var now = Date.now();
     var data = STATE.data;
     var lines = [STATE.location.name];
+    var fresh = !!data && !STATE.stale && now - STATE.savedAt < CACHE_FRESH_MS;
     if (!data || now - STATE.savedAt >= CACHE_STALE_MAX_MS) {
       lines.push(!data && !STATE.failed ? 'Loading weather...' : 'Weather unavailable.');
     } else {
       var current = data.current;
-      if (STATE.stale || now - STATE.savedAt >= CACHE_FRESH_MS) lines.push('Cached data. Alerts unavailable.');
+      if (!fresh) lines.push('Saved data, alerts unavailable.');
       if (current) {
-        lines.push('Temperature: ' + formatTemp(current.temp));
-        if (current.feels !== null) lines.push('Feels Like: ' + formatTemp(current.feels));
+        lines.push('Temperature: ' + formatTemp(current.temp) + (current.feels !== null ? ' (feels like ' + formatTemp(current.feels) + ')' : ''));
       }
       if (typeof data.wind === 'number') lines.push('Wind: ' + data.wind + ' km/h');
       if (!current && data.wind == null) lines.push('Current conditions unavailable.');
-      activeAlerts(now).forEach(function (alert) { lines.push(alert.title); });
     }
     var text = lines.join('\n');
     if (settings.info.textContent !== text) settings.info.textContent = text;
+
+    var watchInfo = weatherWatch(fresh ? data : null, activeAlerts(now), new Date(now));
+    var tip = maintenanceTip(watchInfo.hazards, STATE.theme);
+    renderWatch(settings, watchInfo, tip, JSON.stringify([watchInfo.items, tip.href]));
   }
 
   function initWeatherSettings(ui) {
@@ -1075,33 +1210,40 @@
     sun: 'Sunny days!', umbrella: 'Summer vibes!', heart: 'Happy Valentine\u2019s!', shamrock: 'Lucky you!',
     egg: 'Happy Easter!', maple: 'Happy Canada Day!', leaf: 'Enjoy the season!', sprout: 'Spring is here!'
   };
-  var CONTROLS = 'a, button, input, select, textarea, label, summary, [role="button"], .amx-mascot';
+  /* Anything interactive, a form, the menu or the consent bar: a click there never throws confetti. */
+  var CONTROLS = 'a, button, input, select, textarea, label, summary, option, form, fieldset, nav, [role="banner"], iframe, video, audio, ' +
+    '[role="button"], [role="link"], [role="menu"], [role="menuitem"], [role="dialog"], [role="tab"], [role="switch"], ' +
+    '[contenteditable], [tabindex]:not([tabindex="-1"]), [onclick], [aria-expanded], [aria-haspopup], ' +
+    '#amx-consent, .amx-cs, .amx-w-slot, .amx-mascot, .topbar, .site-header, .menu, .mobile-menu, .nav-quote, .btn, [class*="elfsight"]';
+  var BURST_PIECES = 18;
+  var BURST_MAX_NODES = 90;
+  var BURST_LIFETIME_MS = 1400;
 
-  function burstAt(decor, host, x, y, theme) {
+  function burstAt(decor, x, y, theme) {
     if (!motionAllowed() || !theme.particles) return;
     var layer = decor.burst;
     if (!layer) {
       layer = el('div', 'amx-burst amx-decor');
       layer.setAttribute('aria-hidden', 'true');
-      host.appendChild(layer);
+      document.body.appendChild(layer);
       decor.burst = layer;
       decor.nodes.push(layer);
     }
-    if (layer.childNodes.length > 40) return;
+    if (layer.childNodes.length > BURST_MAX_NODES) return;
     var colors = ['#ffd54f', '#ff8a65', '#4fc3f7', '#81c784', '#f48fb1', '#ffffff'];
-    for (var i = 0; i < 9; i += 1) {
+    for (var i = 0; i < BURST_PIECES; i += 1) {
       var piece = el('span', 'amx-b');
-      var angle = (i / 9) * Math.PI * 2 + Math.random() * 0.5;
-      var reach = 38 + Math.random() * 46;
+      var angle = (i / BURST_PIECES) * Math.PI * 2 + Math.random() * 0.35;
+      var reach = (i % 2 ? 70 : 40) + Math.random() * 70;
       piece.style.setProperty('--img', spriteUri(theme.particles, colors[i % colors.length]));
       piece.style.setProperty('--bx', x.toFixed(1) + 'px');
       piece.style.setProperty('--by', y.toFixed(1) + 'px');
-      piece.style.setProperty('--sz', (12 + (i % 3) * 4) + 'px');
+      piece.style.setProperty('--sz', (14 + (i % 4) * 4) + 'px');
       piece.style.setProperty('--dx', (Math.cos(angle) * reach).toFixed(1) + 'px');
-      piece.style.setProperty('--dy', (Math.sin(angle) * reach + 18).toFixed(1) + 'px');
-      piece.style.setProperty('--rot', ((i % 2 ? 1 : -1) * (120 + i * 30)) + 'deg');
+      piece.style.setProperty('--dy', (Math.sin(angle) * reach + 34).toFixed(1) + 'px');
+      piece.style.setProperty('--rot', ((i % 2 ? 1 : -1) * (140 + i * 28)) + 'deg');
       layer.appendChild(piece);
-      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1100); })(piece);
+      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, BURST_LIFETIME_MS); })(piece);
     }
   }
 
@@ -1122,7 +1264,7 @@
     setTimeout(function () { node.classList.remove('is-hop'); }, 800);
   }
 
-  /* Pointer play: mascots lean toward the cursor, hop and speak when tapped, and a tap on the card throws a small burst. */
+  /* Pointer play: mascots lean toward the cursor, hop and speak when tapped, and a tap on a free area of the page throws a confetti burst. */
   function bindInteractions(host, decor, theme) {
     var frame = 0;
     var pointer = null;
@@ -1156,17 +1298,19 @@
         event.stopPropagation();
         if (motionAllowed()) hop(node);
         greet(node, name);
-        var box = host.getBoundingClientRect();
         var rect = node.getBoundingClientRect();
-        burstAt(decor, host, rect.left + rect.width / 2 - box.left, rect.top + rect.height * 0.35 - box.top, theme);
+        burstAt(decor, rect.left + rect.width / 2, rect.top + rect.height * 0.35, theme);
       });
     });
-    on(host, 'click', function (event) {
-      if (event.target.closest && event.target.closest(CONTROLS)) return;
+    /* Any free area of the page: the layer is fixed and ignores the pointer, so nothing underneath is blocked. */
+    on(document, 'click', function (event) {
+      var target = event.target;
+      if (event.defaultPrevented || !target || target.nodeType !== 1) return;
+      if (target.closest && target.closest(CONTROLS)) return;
+      if (global.getComputedStyle(target).cursor === 'pointer') return;
       var selection = global.getSelection && global.getSelection();
       if (selection && String(selection).length) return;
-      var box = host.getBoundingClientRect();
-      burstAt(decor, host, event.clientX - box.left, event.clientY - box.top, theme);
+      burstAt(decor, event.clientX, event.clientY, theme);
     });
     return function () {
       if (frame) global.cancelAnimationFrame(frame);
@@ -1561,7 +1705,8 @@
     zonedParts: zonedParts, getTheme: getTheme, getTip: getTip, computeFeelsLike: computeFeelsLike,
     parseFeature: parseFeature, kindFromText: kindFromText, formatTemp: formatTemp, formatTime: formatTime, compactCondition: compactCondition, alertCopy: alertCopy, alertType: alertType, buildFrames: buildFrames,
     weatherSvg: weatherSvg, glyphSvg: glyphSvg, mascotSvg: mascotSvg, MASCOT_ART: MASCOT_ART, garlandTile: garlandTile,
-    HOLIDAYS: HOLIDAYS, SEASONS: SEASONS, usableEntry: usableEntry
+    HOLIDAYS: HOLIDAYS, SEASONS: SEASONS, usableEntry: usableEntry,
+    weatherWatch: weatherWatch, maintenanceTip: maintenanceTip, HAZARD_TIPS: HAZARD_TIPS, SEASON_MAINTENANCE: SEASON_MAINTENANCE
   };
 
   if (typeof module === 'object' && module && module.exports) module.exports = api;

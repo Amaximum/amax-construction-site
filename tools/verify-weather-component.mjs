@@ -266,6 +266,40 @@ equal(api.formatTemp(0.2), '0\u00B0C', '0.2 rounds to 0');
 equal(api.formatTemp(-1.6), '-2\u00B0C', '-1.6 rounds to -2');
 equal(api.formatTemp(2.4), '+2\u00B0C', '2.4 rounds to +2');
 
+/* ---------- Weather Info: only real conditions, official alerts keep their wording ---------- */
+const watchAt = new Date('2026-12-22T04:00:00Z');
+const official = api.weatherWatch(parsed, parsed.alertDetails, watchAt);
+check(official.items[0].official && official.items[0].text === 'Snowfall warning' && official.items[0].url.startsWith('https://weather.gc.ca/'), 'An official alert keeps its ECCC wording and link');
+equal(official.items.length, 1, 'A snowfall warning is not repeated as an observed snow note');
+const harsh = api.weatherWatch(Object.assign({}, parsed, { wind: 55, current: Object.assign({}, parsed.current, { feels: -26 }) }), [], watchAt);
+check(harsh.items.some((item) => item.hazard === 'wind' && item.text === 'Strong wind: 55 km/h'), 'Strong wind is reported from the measured speed');
+check(harsh.items.some((item) => item.hazard === 'cold' && /^Very cold: feels like -26/.test(item.text)), 'Very cold is reported from the measured feels-like value');
+equal(api.maintenanceTip(harsh.hazards, theme(noon(2026, 12, 22))).href, '/deck-railings/', 'Snow outranks cold and wind for the tip');
+const mild = Object.assign({}, parsed, { wind: 10, hourly: [], current: Object.assign({}, parsed.current, { temp: 5, feels: null, condition: 'Cloudy', kind: 'cloudy' }) });
+const mildWatch = api.weatherWatch(mild, [], watchAt);
+equal(mildWatch.items.length, 0, 'Mild weather invents no warnings');
+equal(api.maintenanceTip(mildWatch.hazards, theme(noon(2026, 7, 15))).href, api.SEASON_MAINTENANCE.summer.href, 'Without a hazard the tip is the seasonal note');
+const iceAhead = Object.assign({}, mild, { hourly: [{ t: watchAt.getTime() + 3 * 3600000, temp: -1, condition: 'Freezing rain', kind: 'snow', night: true }] });
+check(api.weatherWatch(iceAhead, [], watchAt).items.some((item) => item.hazard === 'ice' && /next 12 hours/.test(item.text)), 'Freezing rain in the next 12 hours is reported from the forecast');
+const iceLater = Object.assign({}, mild, { hourly: [{ t: watchAt.getTime() + 20 * 3600000, temp: -1, condition: 'Freezing rain', kind: 'snow', night: true }] });
+equal(api.weatherWatch(iceLater, [], watchAt).items.length, 0, 'A forecast beyond 12 hours is not reported');
+for (const tip of [...Object.values(api.HAZARD_TIPS), ...Object.values(api.SEASON_MAINTENANCE)]) {
+  check(fs.existsSync(path.join(root, tip.href.slice(1), 'index.html')), `Maintenance tip target ${tip.href} does not exist`);
+}
+const weatherJs = fs.readFileSync(path.join(root, 'js', 'amx-weather-card.js'), 'utf8');
+check(weatherJs.includes("'Data Source: Environment and Climate Change Canada") && weatherJs.includes('https://eccc-msc.github.io/open-data/en/licence/'), 'ECCC attribution and licence link are present');
+check(!weatherJs.includes('Cached data'), 'Technical wording is shortened');
+
+/* ---------- Pause control is hidden until keyboard focus; confetti is a fixed, click-through layer ---------- */
+check(/\.amx-w-settings \.amx-w-motion\s*\{[^}]*clip-path:\s*inset\(50%\)/.test(cssText) && /\.amx-w-settings \.amx-w-motion:focus-visible\s*\{[^}]*clip-path:\s*none/.test(cssText), 'The Pause button is not shown unless it has keyboard focus');
+check(/\.amx-burst\s*\{[^}]*position:\s*fixed[^}]*pointer-events:\s*none/.test(cssText), 'The confetti layer is fixed and does not capture the pointer');
+check(/\.amx-burst[\s\S]*display:\s*none !important/.test(cssText) && /prefers-reduced-motion/.test(cssText), 'Reduced motion hides the confetti');
+const controlsSelector = (weatherJs.match(/var CONTROLS = ([\s\S]*?);\r?\n/) || [])[1] || '';
+for (const token of ['a,', 'button', 'input', 'textarea', 'select', 'form', 'nav', '[role="menuitem"]', '#amx-consent', '.btn', '[contenteditable]']) {
+  check(controlsSelector.includes(token), `Confetti ignores ${token}`);
+}
+check(/var BURST_PIECES = 18;/.test(weatherJs), 'The burst throws twice the former 9 pieces');
+
 /* ---------- Cache safety ---------- */
 const nowMs = Date.parse('2026-12-22T05:00:00Z');
 check(api.usableEntry({ savedAt: nowMs - 60000, data: {} }, nowMs), 'A recent cache entry is usable');

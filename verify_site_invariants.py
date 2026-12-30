@@ -311,6 +311,112 @@ def verify_booking_forms(root: Path) -> tuple[set[str], list[Finding]]:
     return valid_routes, errors
 
 
+CTA_TOKEN_RE = re.compile(r"--(cta-[a-z-]+)\s*:\s*([^;}]+)")
+INLINE_BTN_RE = re.compile(r"<(?:a|button)\b[^>]*\bclass\s*=\s*\"[^\"]*\bbtn\b[^\"]*\"[^>]*\bstyle\s*=\s*\"([^\"]*)\"", re.I)
+CTA_REQUIRED_TOKENS = (
+    "cta-fill", "cta-fill-hover", "cta-fill-active", "cta-ink", "cta-edge", "cta-edge-hover",
+    "cta-inverse-fill", "cta-inverse-hover", "cta-inverse-active", "cta-inverse-edge",
+    "cta-secondary-edge", "cta-min-height",
+)
+# Light page and card surfaces, and the orange hero/CTA gradient stops, that CTA edges must stand out from.
+CTA_LIGHT_SURFACES = ("#ffffff", "#f3f5f9", "#f8fafc", "#fff1ea")
+CTA_ORANGE_SURFACES = ("#ff6b35", "#e8521a", "#c43d10", "#ff6b00", "#ff8c00")
+CTA_REQUIRED_RULES = (
+    ".page-hero .btn", ".article-cta .btn", '.btn[style*="color:#ff6b00"]', ".cta-section .btn", ".btn:focus-visible",
+)
+
+
+def hex_to_rgb(value: str) -> tuple[int, int, int] | None:
+    match = re.fullmatch(r"#([0-9a-f]{3}|[0-9a-f]{6})", value.strip().lower())
+    if not match:
+        return None
+    digits = match.group(1)
+    if len(digits) == 3:
+        digits = "".join(ch * 2 for ch in digits)
+    return int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
+
+
+def relative_luminance(rgb: tuple[int, int, int]) -> float:
+    def channel(c: int) -> float:
+        v = c / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_ratio(a: str, b: str) -> float | None:
+    rgb_a, rgb_b = hex_to_rgb(a), hex_to_rgb(b)
+    if rgb_a is None or rgb_b is None:
+        return None
+    la, lb = relative_luminance(rgb_a), relative_luminance(rgb_b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def verify_cta_contrast(root: Path) -> list[Finding]:
+    """Check the central CTA tokens, required surface rules and inline button colours."""
+
+    css_rel = "css/styles.css"
+    css_path = root / css_rel
+    try:
+        css = css_path.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        return [Finding(css_rel, f"CTA contrast: could not read stylesheet: {error}")]
+
+    errors: list[Finding] = []
+    tokens = {name: value.strip().lower() for name, value in CTA_TOKEN_RE.findall(css)}
+    missing = [name for name in CTA_REQUIRED_TOKENS if name not in tokens]
+    for name in missing:
+        errors.append(Finding(css_rel, f"CTA contrast: missing token --{name}"))
+    for selector in CTA_REQUIRED_RULES:
+        if selector not in css:
+            errors.append(Finding(css_rel, f"CTA contrast: missing rule for {selector}"))
+    if missing:
+        return errors
+
+    def need(label: str, first: str, second: str, minimum: float) -> None:
+        ratio = contrast_ratio(first, second)
+        if ratio is None:
+            errors.append(Finding(css_rel, f"CTA contrast: {label} uses a non-hex colour ({first} / {second})"))
+        elif ratio < minimum:
+            errors.append(Finding(css_rel, f"CTA contrast: {label} is {ratio:.2f}:1, needs {minimum}:1"))
+
+    ink = tokens["cta-ink"]
+    for state in ("cta-fill", "cta-fill-hover", "cta-fill-active", "cta-inverse-fill", "cta-inverse-hover", "cta-inverse-active"):
+        need(f"text on --{state}", ink, tokens[state], 4.5)
+    for surface in CTA_LIGHT_SURFACES:
+        need(f"--cta-edge on {surface}", tokens["cta-edge"], surface, 3)
+        need(f"--cta-edge-hover on {surface}", tokens["cta-edge-hover"], surface, 3)
+        need(f"--cta-secondary-edge on {surface}", tokens["cta-secondary-edge"], surface, 3)
+    for surface in CTA_ORANGE_SURFACES:
+        need(f"--cta-inverse-edge on {surface}", tokens["cta-inverse-edge"], surface, 3)
+    try:
+        if float(tokens["cta-min-height"].removesuffix("px")) < 44:
+            errors.append(Finding(css_rel, "CTA contrast: --cta-min-height must be at least 44px"))
+    except ValueError:
+        errors.append(Finding(css_rel, "CTA contrast: --cta-min-height must be a px value"))
+
+    # Inline overrides on buttons are checked unless the stylesheet already forces a compliant colour for them.
+    forced = set(re.findall(r'\.btn\[style\*="([^"]+)"\]\s*\{[^}]*!important', css))
+    for html_path in iter_html_files(root):
+        try:
+            html = html_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for style in INLINE_BTN_RE.findall(html):
+            compact = style.replace(" ", "").lower()
+            if any(token in compact for token in forced):
+                continue
+            fg = re.search(r"(?<![-\w])color:(#[0-9a-f]{3,6})", compact)
+            bg = re.search(r"background(?:-color)?:(#[0-9a-f]{3,6})", compact)
+            if not (fg and bg):
+                continue
+            ratio = contrast_ratio(fg.group(1), bg.group(1))
+            if ratio is not None and ratio < 4.5:
+                errors.append(Finding(rel_posix(root, html_path), f"CTA contrast: inline button text {fg.group(1)} on {bg.group(1)} is {ratio:.2f}:1"))
+    return errors
+
+
 def has_html_id(html: str, element_id: str) -> bool:
     return bool(re.search(rf"\bid\s*=\s*([\"']){re.escape(element_id)}\1", html, re.I))
 
@@ -442,6 +548,7 @@ def main(argv: list[str]) -> int:
     all_warnings: list[Finding] = []
     valid_booking_routes, booking_form_errors = verify_booking_forms(root)
     all_errors.extend(booking_form_errors)
+    all_errors.extend(verify_cta_contrast(root))
 
     for file_path in html_files:
         try:
